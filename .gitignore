@@ -1,0 +1,10 @@
+# Local runtime database, secrets and generated CSV exports
+data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+.vercel/
