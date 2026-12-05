@@ -1,135 +1,84 @@
-# Hệ thống Quản lý Booking Nhà cung cấp Vận tải & Điều phối (LogiBook SaaS v3.0)
+# NAK Logistics – Hệ thống Quản lý Booking Nhà cung cấp Vận tải (Google Sheets API v4 + Vercel)
 
-Hệ thống quản lý Booking vận tải thực tế dành cho **Nhà cung cấp dịch vụ vận tải (Supplier/Provider)** và **Quản trị viên / Điều phối (Admin/Dispatcher)**, đồng bộ toàn bộ dữ liệu trực tiếp với **Google Sheets** thông qua **Google Apps Script**.
+Hệ thống quản lý Booking vận tải thực tế dành cho **Nhà cung cấp (NCC)** và **Quản trị viên / Điều phối (Admin)**, sử dụng **Backend Serverless (`/api`) kết nối trực tiếp Google Sheets API v4** tới bảng tính trung tâm:
+
+- **Google Sheet Database**: [Mở Google Sheet (`1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo`)](https://docs.google.com/spreadsheets/d/1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo/edit?usp=sharing)
+- **Kiến trúc**: Frontend (`index.html`, `styles.css`, `app.js`) ↔ Backend Vercel Serverless API (`api/index.js`, `lib/booking-service.js`, `lib/sheets-client.js`) ↔ **Google Sheets API v4** (`https://sheets.googleapis.com/v4/spreadsheets/...`).
 
 ---
 
-## 1. Kiến trúc Hệ thống & Cơ sở dữ liệu Google Sheets
+## 1. Cấu trúc Dữ liệu 5 Sheets trên Google Sheets (Tự động khởi tạo)
 
-Toàn bộ dữ liệu được lưu trữ tập trung trên **Google Sheets** với 5 trang tính (Sheets) được khởi tạo tự động khi chạy `Code.gs`:
+Khi kết nối lần đầu qua `/api`, Backend sẽ tự động kiểm tra và tạo đủ 5 trang tính (không ghi đè dữ liệu cũ):
 
 ### 1.1. Sheet `BOOKINGS`
-Lưu trữ toàn bộ thông tin chuyến vận chuyển:
-- `Booking ID` (Mã Booking tự động duy nhất, ví dụ: `BK-20261121-001`)
-- `Created At` (Thời điểm tạo Booking)
-- `Provider ID` (Mã Nhà cung cấp, ví dụ: `NCC-001`)
-- `Provider Name` (Tên Nhà cung cấp)
-- `Contact Name` (Người liên hệ)
-- `Phone` (Số điện thoại liên hệ)
-- `Pickup Date` (Ngày vận chuyển)
-- `Pickup Time` (Giờ vận chuyển)
-- `Pickup Location` (Điểm lấy hàng)
-- `Delivery Location` (Điểm giao hàng)
-- `Vehicle Type` (Loại phương tiện)
-- `Cargo Type` (Loại hàng hóa)
-- `Quantity` (Số lượng / Khối lượng)
-- `Price` (Thông tin giá / chi phí VNĐ)
-- `Notes` (Ghi chú của Nhà cung cấp)
-- `Status` (7 trạng thái quy trình chuẩn)
-- `Admin Notes` (Ghi chú nội bộ dành cho Điều phối)
-- `Updated At` (Thời điểm cập nhật gần nhất)
-- Các cột điều phối mở rộng: `Priority`, `Driver Name`, `Driver Phone`, `License Plate`, `Requirements`, `Source`, `Created By`, `Internal ID`.
+`Mã BK` | `Ngày tạo` | `Nhà cung cấp` | `Khách hàng` | `Ngày chạy` | `Giờ` | `Tuyến đường` | `Trọng tải` | `Hàng hóa` | `Số lượng` | `Tên tài` | `Số điện thoại` | `Biển số xe` | `Cước phí` | `Trạng thái` | `Ghi chú` | `Ghi chú ĐP` | `Mã NCC`
 
 ### 1.2. Sheet `PROVIDERS`
-Quản lý danh mục Nhà cung cấp vận tải:
-- `Provider ID` (`NCC-001`, `NCC-002`...)
-- `Provider Name`
-- `Username`
-- `Email`
-- `Phone`
-- `Company`
-- `Contact Name`
-- `Account Status` (`ACTIVE` / `LOCKED`)
-- `Created At`, `Updated At`
+`Mã NCC` | `Nhà cung cấp` | `Tài khoản` | `Số điện thoại` | `Email` | `Công ty` | `Trạng thái` | `Ngày tạo`
 
 ### 1.3. Sheet `USERS`
-Quản lý tài khoản đăng nhập và phân quyền:
-- `User ID`
-- `Username`
-- `Password Hash` (Băm một chiều `sha256$<salt>$<hash>`, không lưu mật khẩu dạng plain text)
-- `Role` (`admin` / `provider`)
-- `Provider ID`
-- `Account Status` (`ACTIVE` / `LOCKED`)
-- `Email`, `Full Name`, `Phone`, `Company`, `Contact Name`, `Created At`, `Updated At`
+`Mã TK` | `Tài khoản` | `Mật khẩu băm` | `Vai trò` | `Mã NCC` | `Nhà cung cấp` | `Số điện thoại` | `Email` | `Công ty` | `Trạng thái` | `Ngày tạo`
 
 ### 1.4. Sheet `BOOKING_HISTORY`
-Lưu vết toàn bộ lịch sử chuyển trạng thái và xử lý Booking:
-- `History ID`
-- `Booking ID`
-- `Previous Status`
-- `New Status`
-- `Updated By`
-- `Timestamp`
-- `Notes`
+`Mã LS` | `Mã BK` | `Trạng thái cũ` | `Trạng thái mới` | `Người xử lý` | `Thời gian` | `Ghi chú`
 
 ### 1.5. Sheet `AUDIT_LOGS`
-Ghi nhật ký đăng nhập, thao tác quản trị và lỗi hệ thống.
+`Mã Log` | `Thời gian` | `Tài khoản` | `Vai trò` | `Hành động` | `Đối tượng` | `Chi tiết`
 
 ---
 
-## 2. Quy trình 7 Trạng thái Booking
+## 2. Hướng dẫn Kết nối Google Sheets API v4 & Deploy lên Vercel (3 bước)
 
-| STT | Mã trạng thái | Tên hiển thị | Màu nhận diện | Quyền chuyển trạng thái |
-|---|---|---|---|---|
-| 1 | `new` | **Mới tạo** | Xanh Ngọc (Cyan) | Mặc định khi NCC tạo mới. NCC được sửa hoặc hủy. |
-| 2 | `pending` | **Chờ điều phối** | Vàng Cam (Amber) | Admin tiếp nhận xử lý. NCC còn được sửa hoặc hủy. |
-| 3 | `confirmed` | **Đã xác nhận** | Xanh Dương (Blue) | Chỉ Admin có quyền xác nhận duyệt Booking. |
-| 4 | `in_transit` | **Đang vận chuyển** | Tím (Purple) | Admin hoặc NCC xác nhận xe bắt đầu vận chuyển. |
-| 5 | `completed` | **Hoàn thành** | Xanh Lá (Emerald) | Admin hoặc NCC xác nhận hoàn tất giao hàng. |
-| 6 | `rejected` | **Từ chối** | Đỏ Hồng (Rose) | Chỉ Admin có quyền từ chối (kèm lý do bắt buộc). |
-| 7 | `cancelled` | **Đã hủy** | Xám (Slate) | NCC hủy khi còn ở trạng thái Mới tạo / Chờ điều phối, hoặc Admin hủy. |
+### Bước 1: Tạo Google Service Account & bật Google Sheets API
+1. Truy cập [Google Cloud Console](https://console.cloud.google.com/) → chọn hoặc tạo 1 Project mới.
+2. Vào **APIs & Services → Library** → tìm **Google Sheets API** → bấm **Enable (Bật)**.
+3. Vào **IAM & Admin → Service Accounts** → bấm **Create Service Account** (đặt tên ví dụ `nak-booking-sheets`).
+4. Mở Service Account vừa tạo → tab **Keys** → **Add Key → Create new key → JSON** để tải file khóa JSON về máy.
+5. Trong file JSON vừa tải, lấy 2 giá trị:
+   - `client_email` (ví dụ: `nak-booking-sheets@xxxx.iam.gserviceaccount.com`)
+   - `private_key` (bắt đầu bằng `-----BEGIN PRIVATE KEY-----\n...`)
 
----
+### Bước 2: Chia sẻ quyền chỉnh sửa trên Google Sheet
+1. Mở link Google Sheet: [https://docs.google.com/spreadsheets/d/1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo/edit](https://docs.google.com/spreadsheets/d/1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo/edit)
+2. Bấm nút **Chia sẻ (Share)** ở góc trên bên phải.
+3. Dán `client_email` của Service Account vào, chọn quyền **Người chỉnh sửa (Editor)** rồi bấm **Gửi / Lưu**.
 
-## 3. Hướng dẫn Triển khai Google Sheets & Google Apps Script
+### Bước 3: Deploy từ GitHub lên Vercel & gắn biến môi trường
+1. Vào [Vercel Dashboard](https://vercel.com/) → **Add New → Project** → chọn repository GitHub `nhatphong8205-tech/booking`.
+2. Trước khi bấm **Deploy** (hoặc vào **Project Settings → Environment Variables**), thêm các biến môi trường sau:
 
-### Bước 1: Chuẩn bị Google Sheets
-1. Mở file Google Sheets dùng làm cơ sở dữ liệu (hoặc tạo mới trên Google Drive).
-2. Nếu chạy script tách rời khỏi file Sheet, lấy **Spreadsheet ID** trên thanh địa chỉ (`https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit`) và điền vào biến `CONFIG.SPREADSHEET_ID` ở đầu file `google-apps-script/Code.gs`. Nếu mở Apps Script trực tiếp từ menu của file Sheet thì để trống `SPREADSHEET_ID: ''`.
+| Tên biến (Key) | Giá trị (Value) |
+|---|---|
+| `GOOGLE_SPREADSHEET_ID` | `1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo` |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Giá trị `client_email` trong file JSON |
+| `GOOGLE_PRIVATE_KEY` | Toàn bộ giá trị `private_key` trong file JSON |
+| `AUTH_SECRET` | Chuỗi ngẫu nhiên bảo mật bất kỳ (tối thiểu 32 ký tự) |
 
-### Bước 2: Cập nhật Google Apps Script
-1. Trong Google Sheets, chọn menu **Tiện ích mở rộng (Extensions) → Apps Script**.
-2. Tại file `Code.gs`: xóa mã mặc định, dán toàn bộ nội dung file [`google-apps-script/Code.gs`](google-apps-script/Code.gs).
-3. Tạo hoặc mở file HTML tên chính xác là **`Index`** (`Index.html`): dán toàn bộ nội dung file [`google-apps-script/Index.html`](google-apps-script/Index.html).
-4. Bấm **Lưu dự án (`Ctrl + S`)**.
-
-### Bước 3: Deploy Web App & Cấu hình Quyền truy cập
-1. Bấm nút **Triển khai (Deploy) → Tùy chọn triển khai mới (New deployment)** (hoặc **Quản lý triển khai → Chỉnh sửa → Phiên bản mới** nếu cập nhật trên link cũ).
-2. Chọn loại: **Ứng dụng web (Web app)**.
-3. Cấu hình quyền truy cập:
-   - **Thực thi dưới dạng (Execute as)**: `Tôi (Me)`
-   - **Ai có quyền truy cập (Who has access)**: `Bất kỳ ai (Anyone)`
-4. Bấm **Triển khai (Deploy)** và cấp quyền cho Script đọc/ghi Google Sheets.
-5. Sao chép đường dẫn Web App (`https://script.google.com/macros/s/.../exec`).
+3. Bấm **Deploy**. Sau khi deploy xong, mở đường link Vercel của bạn (ví dụ `https://booking-xxxx.vercel.app`) và đăng nhập:
+   - **Admin Điều phối**: `admin` (hoặc `dieuphoi@nak.vn`) / `admin123`
+   - **Nhà cung cấp**: `ncc_duclong`, `ncc_tunhi`, `ncc_ngocvan`, `ncc_abh`
+   - Ngay lần đăng nhập / ping đầu tiên, hệ thống sẽ tự động tạo đủ 5 Sheets (`BOOKINGS`, `PROVIDERS`, `USERS`, `BOOKING_HISTORY`, `AUDIT_LOGS`) trên Google Sheet của bạn!
 
 ---
 
-## 4. Hướng dẫn Cấu hình Tên miền riêng (`booking.nak.vn`)
+## 3. Cấu trúc Thư mục Dự án
 
-Hệ thống hỗ trợ 2 phương án gắn tên miền riêng `booking.nak.vn` mà không làm ảnh hưởng đến khả năng kết nối Google Sheets:
-
-### Phương án 1 (Khuyên dùng – Hiệu năng cao & Tương thích 100% Mobile/Safari): Native SPA trên Vercel / Cloudflare Pages
-Triển khai trực tiếp bộ giao diện (`index.html`, `styles.css`, `app.js`) lên **Vercel** hoặc **Cloudflare Pages** gắn với tên miền `booking.nak.vn`, giao tiếp qua API HTTPS tới URL Google Apps Script:
-1. Đưa thư mục dự án lên GitHub/Vercel hoặc Cloudflare Pages.
-2. Trong mục **Custom Domains** của Vercel/Cloudflare Pages, thêm tên miền `booking.nak.vn`.
-3. Trỏ bản ghi DNS `CNAME` của `booking` về đích do Vercel/Cloudflare cung cấp.
-4. Người dùng truy cập `https://booking.nak.vn` sẽ tải giao diện trực tiếp từ CDN tốc độ cao và mọi thao tác Đăng nhập / Tạo Booking / Điều phối sẽ gọi API trực tiếp về Google Sheets.
-
-### Phương án 2: Cloudflare Worker Reverse Proxy hoặc Vercel Iframe Wrapper (`booking-van-tai`)
-- Dùng dự án trong thư mục `booking-van-tai` (có sẵn `vercel.json` và `cloudflare-worker-proxy.js`) để đóng gói hoặc proxy trực tiếp URL Google Apps Script `https://script.google.com/macros/s/AKfycbycK-NKfj11Jz0y7326SF5LZ0sMGT1h_oAfO0CNNdECA2aC-TpHnckTyvGD6EKd_I7FfQ/exec` dưới tên miền `booking.nak.vn`.
-
----
-
-## 5. Tài khoản Khởi tạo Ban đầu (Khi Sheet `USERS` trống)
-
-Khi chạy lần đầu trên Google Sheets chưa có dữ liệu, hệ thống tự động khởi tạo các tài khoản sau với mật khẩu đã được băm `SHA-256 + Salt`:
-
-| Vai trò | Mã đơn vị | Tên đơn vị | Username | Email đăng nhập | Mật khẩu khởi tạo |
-|---|---|---|---|---|---|
-| **Admin Điều phối** | `ADMIN` | Ban Điều Phối Vận Tải | `admin` | `dieuphoi@nak.vn` | `admin123` |
-| **Nhà cung cấp** | `NCC-001` | Vận tải Hoàng Long | `ncc_hoanglong` | `hoanglong@vantai.vn` | `123456` |
-| **Nhà cung cấp** | `NCC-002` | Vận tải Minh Phát | `ncc_minhphat` | `minhphat@vantai.vn` | `123456` |
-| **Nhà cung cấp** | `NCC-003` | Logistics Sao Việt | `ncc_saoviet` | `saoviet@logistics.vn` | `123456` |
-| **Nhà cung cấp** | `NCC-004` | Vận tải Bắc Nam Express | `ncc_bacnam` | `bacnam@express.vn` | `123456` |
-
-> **Vận hành thực tế**: Ngay sau khi đăng nhập tài khoản `admin`, Quản trị viên hãy vào mục **Đổi MK** ở góc trái dưới Sidebar để đổi mật khẩu Admin, và vào menu **Nhà cung cấp (NCC)** để thêm hoặc cấp phát tài khoản cho các đối tác vận tải thực tế.
+```text
+├── api/
+│   └── index.js                # Vercel Serverless API endpoint (/api)
+├── lib/
+│   ├── sheets-client.js        # Google Sheets API v4 REST client (OAuth2 JWT RS256)
+│   └── booking-service.js      # Logic nghiệp vụ Booking, SHA-256 Auth, HMAC Token & RBAC
+├── google-apps-script/         # Bản dự phòng chạy trực tiếp trên Google Apps Script
+│   ├── Code.gs
+│   └── Index.html
+├── index.html                  # Giao diện Frontend Web App
+├── styles.css                  # Bộ CSS Modern SaaS Dashboard (Responsive Mobile/PC)
+├── app.js                      # Logic Frontend gọi API /api
+├── server.js                   # Server Node.js chạy local kết nối Google Sheets API v4
+├── serve.ps1                   # Server PowerShell chạy local offline
+├── vercel.json                 # Cấu hình routing Vercel (/api + SPA)
+├── package.json                # Khai báo Node.js >= 18 (Zero dependencies)
+└── .env.example                # Mẫu biến môi trường Google Sheets API
+```

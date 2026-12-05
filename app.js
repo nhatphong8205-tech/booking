@@ -10,6 +10,8 @@
    ============================================================================ */
 
 const IS_GAS_NATIVE = typeof google !== 'undefined' && google.script && google.script.run;
+const TARGET_SPREADSHEET_ID = '1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo';
+const TARGET_SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${TARGET_SPREADSHEET_ID}/edit`;
 const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbycK-NKfj11Jz0y7326SF5LZ0sMGT1h_oAfO0CNNdECA2aC-TpHnckTyvGD6EKd_I7FfQ/exec';
 
 const LS = {
@@ -391,11 +393,11 @@ const Sheet = {
     }
     const saved = store.get(LS.sheet, null);
     if (saved && saved.url) return saved;
+    if (IS_PUBLIC_DOMAIN) {
+      return { url: '/api', connected: true, isVercelSheetsApi: true, lastSync: state.lastSync || new Date().toISOString() };
+    }
     if (IS_LOCAL_SERVER) {
       return { url: '/api', connected: true, isBuiltinServer: true, lastSync: state.lastSync || new Date().toISOString() };
-    }
-    if (IS_PUBLIC_DOMAIN && DEFAULT_GAS_WEBAPP_URL) {
-      return { url: DEFAULT_GAS_WEBAPP_URL, connected: true, isCloudDomain: true, lastSync: state.lastSync || new Date().toISOString() };
     }
     return { url: '', connected: false, lastSync: null };
   },
@@ -777,7 +779,8 @@ async function login(identifier, password) {
       toast(`Xin chào, ${state.user.name}!`, 'success');
       return null;
     } catch (err) {
-      if (IS_GAS_NATIVE || Sheet.cfg().isBuiltinServer || /mật khẩu|khóa|không chính xác|không đúng/i.test(err.message)) {
+      const c = Sheet.cfg();
+      if (IS_GAS_NATIVE || c.isBuiltinServer || c.isVercelSheetsApi || /mật khẩu|khóa|không chính xác|không đúng|Service Account|Google Sheet/i.test(err.message)) {
         return err.message;
       }
     } finally {
@@ -2535,33 +2538,55 @@ async function openSheetModal() {
   await ensureDeployBundles();
   const cfg = Sheet.cfg();
   const on = Sheet.isOn();
+  const isApiBackend = cfg.isVercelSheetsApi || cfg.isBuiltinServer;
   openModal({
-    title: `${ic('sheet', 18)} Cấu hình Google Sheets Database & Tên miền riêng (booking.nak.vn)`,
-    subtitle: 'Quản lý kết nối Google Apps Script (BOOKINGS, PROVIDERS, USERS, BOOKING_HISTORY)',
+    title: `${ic('sheet', 18)} Kết nối Google Sheets API v4 & Cơ sở dữ liệu`,
+    subtitle: `Spreadsheet ID: ${TARGET_SPREADSHEET_ID} (BOOKINGS, PROVIDERS, USERS, BOOKING_HISTORY, AUDIT_LOGS)`,
     size: 'lg',
     body: `
-      ${on ? `<div class="alert ok" style="margin-bottom:14px">${ic('check', 18)}<div><b>Hệ thống đang kết nối & đồng bộ dữ liệu trực tuyến.</b><br/><span style="font-size:12px">Endpoint: <code>${esc(cfg.url)}</code> • Đồng bộ lần cuối: ${fmtDateTime(cfg.lastSync) || 'Vừa xong'}</span></div></div>`
-        : `<div class="alert info" style="margin-bottom:14px">${ic('shield', 18)}<div><b>Kết nối Google Sheets:</b> Dán URL Google Apps Script Web App (<code>https://script.google.com/macros/s/.../exec</code>) bên dưới hoặc triển khai trực tiếp trên Google Apps Script.</div></div>`}
+      <div class="alert ok" style="margin-bottom:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;gap:10px;align-items:flex-start">
+          ${ic('check', 18)}
+          <div>
+            <b>Backend đang kết nối qua ${cfg.isVercelSheetsApi ? 'Google Sheets API v4 (Vercel /api)' : cfg.isBuiltinServer ? 'Server nội bộ (/api)' : IS_GAS_NATIVE ? 'Google Apps Script Native' : 'Endpoint tùy chỉnh'}.</b><br/>
+            <span style="font-size:12px">Endpoint: <code>${esc(cfg.url)}</code> • Đồng bộ lần cuối: ${fmtDateTime(cfg.lastSync) || 'Vừa xong'}</span>
+          </div>
+        </div>
+        <a class="btn btn-sm btn-green" href="${TARGET_SPREADSHEET_URL}" target="_blank" rel="noopener">${ic('sheet', 14)} Mở Google Sheet</a>
+      </div>
 
-      <div class="field">
-        <label>URL Google Apps Script Web App (.../exec)</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="input" id="sheetUrl" style="flex:1" value="${esc(cfg.isBuiltinServer ? '' : cfg.url)}" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" />
-          <button type="button" class="btn btn-sm" id="fillDefaultGasBtn" title="Điền URL Apps Script hiện tại của dự án">Điền URL dự án hiện tại</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button class="btn btn-primary" id="testSheetsApiBtn">${ic('cloud', 15)} Kiểm tra & Khởi tạo 5 Sheets trên Google Sheets</button>
+        ${on ? `<button class="btn" id="sheetPull">${ic('download', 15)} Đồng bộ dữ liệu ngay</button>` : ''}
+        ${!isApiBackend && on ? `<button class="btn btn-ghost" id="sheetOff" style="color:var(--red)">Chuyển về Backend /api Mặc định</button>` : ''}
+      </div>
+      <div id="sheetMsg" style="margin-bottom:14px"></div>
+
+      <div class="section-title" style="margin:6px 0 10px">Cấu hình Google Sheets API v4 trên Vercel (Environment Variables)</div>
+      <div class="alert info" style="margin-bottom:14px">
+        <div style="font-size:12.5px;line-height:1.55">
+          1. Trên <b>Google Cloud Console</b>: Bật <b>Google Sheets API</b> → tạo <b>Service Account</b> → tạo Key JSON.<br/>
+          2. Mở <a href="${TARGET_SPREADSHEET_URL}" target="_blank" rel="noopener"><b>Google Sheet của bạn</b></a> → bấm <b>Chia sẻ (Share)</b> → thêm Email Service Account với quyền <b>Người chỉnh sửa (Editor)</b>.<br/>
+          3. Trên <b>Vercel Project → Settings → Environment Variables</b>, thêm:<br/>
+          • <code>GOOGLE_SPREADSHEET_ID</code> = <code>${TARGET_SPREADSHEET_ID}</code><br/>
+          • <code>GOOGLE_SERVICE_ACCOUNT_EMAIL</code> = Email của Service Account<br/>
+          • <code>GOOGLE_PRIVATE_KEY</code> = Nội dung <code>private_key</code> trong file JSON
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <button class="btn btn-green" id="sheetConnect">${ic('cloud', 15)} Kiểm tra & Kết nối Google Sheets</button>
-        ${on ? `<button class="btn" id="sheetPull">${ic('download', 15)} Đồng bộ ngay từ Sheets</button>` : ''}
-        ${!cfg.isBuiltinServer && on ? `<button class="btn btn-ghost" id="sheetOff" style="color:var(--red)">Chuyển về Server Mặc định</button>` : ''}
+
+      <div class="field">
+        <label>Tùy chọn thay thế: Kết nối qua URL Google Apps Script Web App (.../exec)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="input" id="sheetUrl" style="flex:1" value="${esc(isApiBackend ? '' : cfg.url)}" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" />
+          <button class="btn btn-sm" id="sheetConnect">${ic('cloud', 14)} Kết nối Apps Script</button>
+        </div>
       </div>
-      <div id="sheetMsg" style="margin-top:10px"></div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;flex-wrap:wrap;gap:8px">
-        <span class="flabel" style="margin:0">Mã nguồn triển khai Google Apps Script (Code.gs & Index.html)</span>
+        <span class="flabel" style="margin:0">Mã nguồn Google Apps Script dự phòng (Code.gs & Index.html)</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-sm btn-primary" id="copyCode">${ic('copy', 14)} 1. Sao chép Code.gs</button>
-          <button class="btn btn-sm btn-green" id="copyIndexHtml">${ic('copy', 14)} 2. Sao chép Index.html</button>
+          <button class="btn btn-sm" id="copyCode">${ic('copy', 14)} Sao chép Code.gs</button>
+          <button class="btn btn-sm" id="copyIndexHtml">${ic('copy', 14)} Sao chép Index.html</button>
         </div>
       </div>
       <div class="code-box">${esc(window.APPS_SCRIPT_CODE || '// Xem file google-apps-script/Code.gs')}</div>`,
@@ -2569,9 +2594,29 @@ async function openSheetModal() {
   });
 
   const msg = (html, type = 'info') => { $('#sheetMsg').innerHTML = `<div class="alert ${type}">${html}</div>`; };
-  $('#fillDefaultGasBtn').addEventListener('click', () => {
-    $('#sheetUrl').value = DEFAULT_GAS_WEBAPP_URL;
+
+  $('#testSheetsApiBtn').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    msg('Đang kết nối tới Google Sheets API v4 và kiểm tra cấu trúc 5 Sheets...');
+    try {
+      const target = cfg.url || '/api';
+      const sep = target.includes('?') ? '&' : '?';
+      const res = await fetch(`${target}${sep}action=ping&init=1&t=${Date.now()}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Kết nối thất bại');
+      if (json.configured === false) {
+        msg(`<div><b>Backend /api đã chạy nhưng chưa có Google Service Account!</b><br/>${esc(json.message)}</div>`, 'warn');
+      } else {
+        msg(`<div><b>Kết nối Google Sheets API thành công!</b><br/>Chế độ: <code>${esc(json.mode)}</code> • Sheets: <code>${esc((json.sheets || []).join(', '))}</code></div>`, 'ok');
+        toast('Kết nối & khởi tạo cấu trúc Google Sheets thành công!', 'success');
+      }
+    } catch (err) {
+      msg(`<div><b>Lỗi kết nối:</b> ${esc(err.message)}</div>`, 'warn');
+    } finally {
+      e.target.disabled = false;
+    }
   });
+
   $('#copyCode').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(window.APPS_SCRIPT_CODE || '');
@@ -2598,12 +2643,12 @@ async function openSheetModal() {
     try {
       await Sheet.get(url, 'ping');
       Sheet.save({ url, connected: true, lastSync: new Date().toISOString() });
-      toast('Kết nối Google Sheets thành công!', 'success');
+      toast('Kết nối Google Apps Script thành công!', 'success');
       closeModal();
       render();
     } catch (err) {
       e.target.disabled = false;
-      msg(`<div><b>Không thể kết nối:</b> ${esc(err.message)}<br/><span style="font-size:12px">Đảm bảo bạn đã Deploy Web App với quyền "Execute as: Me" và "Who has access: Anyone".</span></div>`, 'warn');
+      msg(`<div><b>Không thể kết nối:</b> ${esc(err.message)}</div>`, 'warn');
     }
   });
   if ($('#sheetPull')) {
@@ -2614,7 +2659,7 @@ async function openSheetModal() {
       store.del(LS.sheet);
       closeModal();
       render();
-      toast('Đã chuyển về kết nối Server mặc định', 'info');
+      toast('Đã chuyển về Backend /api mặc định', 'info');
     });
   }
 }

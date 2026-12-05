@@ -1,0 +1,13 @@
+{
+  "name": "nak-logistics-booking",
+  "version": "3.4.0",
+  "description": "Hệ thống Quản lý Booking Nhà cung cấp Vận tải & Điều phối tích hợp Google Sheets API v4",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

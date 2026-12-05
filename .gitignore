@@ -1,5 +1,10 @@
 # Local runtime database, secrets and generated CSV exports
 data/
+.env
+.env.local
+.env*.local
+*.key.json
+*service-account*.json
 
 # OS & editor files
 .DS_Store
@@ -8,3 +13,4 @@ Thumbs.db
 .vscode/
 .idea/
 .vercel/
+node_modules/
