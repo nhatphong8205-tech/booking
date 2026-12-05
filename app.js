@@ -1404,7 +1404,7 @@ function bookingRowHtml(b, admin) {
       <div class="ncc-name">${esc(accName(b.providerId, b.providerName))}</div>
       <div class="ncc-user">Mã: ${esc(accCode(b.providerId))}</div>
       ${renderPhoneHtml(providerPhone)}
-      ${admin && b.customer ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(b.customer)}</div>` : ''}
+      ${b.customer ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(b.customer)}</div>` : ''}
     </td>
     <td>
       <div class="dt">📅 ${fmtDate(b.pickupDate)} • ⏰ ${esc(b.pickupTime || '--:--')}</div>
@@ -2014,15 +2014,22 @@ function openBookingForm(id) {
   const autoCode = existing ? existing.code : nextCode();
   const createdDisplay = existing ? fmtDateTime(existing.createdAt) : fmtDateTime(new Date().toISOString());
 
-  // Gợi ý nhập liệu được phân quyền chặt: NCC chỉ thấy dữ liệu do chính mình tạo, Admin thấy tất cả
+  // Gợi ý nhập liệu được phân quyền chặt:
+  // - Admin thấy hết tất cả dữ liệu do mọi Nhà cung cấp đã nhập (+ 3 khách hàng mặc định)
+  // - Nhà cung cấp chỉ thấy dữ liệu (Khách hàng, Tuyến đường, Hàng hóa, Số lượng, Tài xế, SĐT, Biển số) do chính mình tạo
   const scopedList = visibleBookings();
   const uniqVals = (fn) => [...new Set(scopedList.map(fn).map((v) => String(v || '').trim()).filter(Boolean))].slice(0, 60);
   const routeSuggestions = uniqVals((x) => x.route);
+  const cargoSuggestions = uniqVals((x) => x.cargoType);
+  const quantitySuggestions = uniqVals((x) => x.quantity);
   const driverNameSuggestions = uniqVals((x) => x.driverName);
   const driverPhoneSuggestions = uniqVals((x) => x.driverPhone);
   const plateSuggestions = uniqVals((x) => x.plate);
   const PRESET_CUSTOMERS = ['GHN concung', 'GHN', 'Giáp Ánh Dương'];
-  const customerSuggestions = [...new Set([...PRESET_CUSTOMERS, ...uniqVals((x) => x.customer)])];
+  const ownCustomerSuggestions = uniqVals((x) => x.customer);
+  const customerSuggestions = admin
+    ? [...new Set([...PRESET_CUSTOMERS, ...ownCustomerSuggestions])]
+    : ownCustomerSuggestions;
 
   const b = existing ? { ...existing } : {
     providerId: savedDraft?.providerId || defaultProvider?.providerId || state.user.providerId,
@@ -2059,14 +2066,16 @@ function openBookingForm(id) {
         <button type="button" class="btn btn-sm" id="clearDraftBtn">Xóa nháp</button>
       </div>` : ''}
       <form id="bookingForm" class="grid" novalidate autocomplete="off">
-        ${admin ? `<datalist id="dl-customers">${customerSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}
+        <datalist id="dl-customers">${customerSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-routes">${routeSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
+        <datalist id="dl-cargoTypes">${cargoSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
+        <datalist id="dl-quantities">${quantitySuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-driverNames">${driverNameSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-driverPhones">${driverPhoneSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-plates">${plateSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
 
-        <div class="section-title">${admin ? '1. Thông tin Nhà cung cấp & Khách hàng' : '1. Thông tin Nhà cung cấp'}</div>
-        <div class="grid ${admin ? 'g4' : 'g3'}">
+        <div class="section-title">1. Thông tin Nhà cung cấp & Khách hàng</div>
+        <div class="grid g4">
           <div class="field">
             <label>Mã Booking (Tự động)</label>
             <input class="input" value="${esc(autoCode)}" disabled style="font-family:var(--mono);font-weight:700;color:var(--primary);background:#f8fafc" />
@@ -2079,18 +2088,19 @@ function openBookingForm(id) {
           <div class="field">
             <label>Tên Nhà cung cấp <span class="req">*</span></label>
             <select class="select" name="providerId" data-field="providerId" id="formProviderSelect" required>${nccOpts}</select>
-          </div>
-          <div class="field">
-            <label>Khách hàng</label>
-            <input class="input" name="f_${esc(userScope)}_customer" data-field="customer" list="dl-customers" autocomplete="off" value="${esc(b.customer)}" placeholder="Chọn hoặc nhập khách hàng..." />
-            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-              ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip cust-preset-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:11px;padding:2px 8px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
-            </div>
           </div>` : `
           <div class="field">
             <label>Tên Nhà cung cấp</label>
             <input class="input" value="${esc(state.user.name)} (${esc(state.user.providerId)})" disabled style="background:#f8fafc;font-weight:600" />
           </div>`}
+          <div class="field">
+            <label>Khách hàng</label>
+            <input class="input" name="f_${esc(userScope)}_customer" data-field="customer" list="dl-customers" autocomplete="off" value="${esc(b.customer)}" placeholder="${admin ? 'Chọn hoặc nhập khách hàng...' : 'Nhập tên khách hàng...'}" />
+            ${admin ? `
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+              ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip cust-preset-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:11px;padding:2px 8px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
+            </div>` : ''}
+          </div>
         </div>
 
         <div class="section-title">2. Thời gian & Tuyến đường Vận chuyển</div>
@@ -2126,11 +2136,11 @@ function openBookingForm(id) {
           </div>
           <div class="field">
             <label>Loại hàng hóa</label>
-            <input class="input" name="f_${esc(userScope)}_cargoType" data-field="cargoType" autocomplete="off" value="${esc(b.cargoType)}" placeholder="Không bắt buộc (vd: Vải, FMCG...)" />
+            <input class="input" name="f_${esc(userScope)}_cargoType" data-field="cargoType" list="dl-cargoTypes" autocomplete="off" value="${esc(b.cargoType)}" placeholder="Không bắt buộc (vd: Vải, FMCG...)" />
           </div>
           <div class="field">
             <label>Số lượng / Khối lượng</label>
-            <input class="input" name="f_${esc(userScope)}_quantity" data-field="quantity" autocomplete="off" value="${esc(b.quantity)}" placeholder="Không bắt buộc (vd: 4.5 tấn)" />
+            <input class="input" name="f_${esc(userScope)}_quantity" data-field="quantity" list="dl-quantities" autocomplete="off" value="${esc(b.quantity)}" placeholder="Không bắt buộc (vd: 4.5 tấn)" />
           </div>
           <div class="field">
             <label>Giá cước / Chi phí (VNĐ)</label>
@@ -2351,7 +2361,7 @@ function openBookingDetail(id) {
       <div class="detail-grid">
         ${item('Mã Booking', `<span class="code">${esc(b.code)}</span>`)}
         ${item('Nhà cung cấp', `${esc(accName(b.providerId, b.providerName))} (${esc(accCode(b.providerId))})`)}
-        ${admin ? item('Khách hàng', esc(b.customer)) : ''}
+        ${item('Khách hàng', esc(b.customer))}
         ${item('SĐT Nhà cung cấp', renderPhoneHtml(providerPhone))}
         ${item('Ngày & Giờ vận chuyển', `${fmtDate(b.pickupDate)} lúc ${esc(b.pickupTime)}`)}
         ${item('Tuyến đường', `🛣️ ${esc(b.route)}`)}
@@ -2441,21 +2451,14 @@ function openAccountForm(id) {
           <div class="hint">3–30 ký tự (chữ thường, số, dấu chấm hoặc gạch dưới).</div>
         </div>
         <div class="field">
-          <label>${ex ? 'Mật khẩu đăng nhập (Hiện trực tiếp / Nhập để đổi)' : 'Mật khẩu khởi tạo *'}</label>
-          <div style="display:flex;gap:6px">
-            <input class="input" name="password" id="accPwInput" value="${esc(ex ? (ex.plainPassword || '') : Math.random().toString(36).slice(2, 10))}" placeholder="${ex ? 'Chưa lưu mật khẩu hiển thị — nhập mật khẩu mới...' : 'Nhập mật khẩu tối thiểu 6 ký tự'}" ${ex ? '' : 'required'} />
-            <button type="button" class="btn btn-sm" id="genRandomPwBtn" title="Tạo mật khẩu ngẫu nhiên">Tạo mã</button>
-          </div>
-          <div class="hint">${ex ? 'Mật khẩu hiện tại của NCC hiển thị trực tiếp ở trên. Sửa và bấm Lưu để đổi mật khẩu.' : 'Sao chép mật khẩu này gửi cho Nhà cung cấp.'}</div>
+          <label>${ex ? 'Mật khẩu đăng nhập' : 'Mật khẩu khởi tạo *'}</label>
+          <input class="input" name="password" id="accPwInput" value="${esc(ex ? (ex.plainPassword || '') : '')}" placeholder="${ex ? 'Nhập mật khẩu để lưu/đổi (tối thiểu 6 ký tự)...' : 'Nhập mật khẩu (tối thiểu 6 ký tự)'}" ${ex ? '' : 'required'} autocomplete="off" />
+          <div class="hint">${ex ? 'Mật khẩu hiện tại của NCC hiển thị trực tiếp ở đây. Sửa và bấm Lưu thay đổi để cập nhật.' : 'Nhập mật khẩu cấp cho Nhà cung cấp (tối thiểu 6 ký tự).'}</div>
         </div>
       </div>
       <div class="error-text" id="accError" hidden style="margin:0"></div>
     </form>`,
     foot: `<button class="btn" data-close>Hủy</button><button class="btn btn-primary" id="saveAcc">${ic('checkSimple', 15)} ${ex ? 'Lưu thay đổi' : 'Tạo Nhà cung cấp'}</button>`,
-  });
-
-  $('#genRandomPwBtn').addEventListener('click', () => {
-    $('#accPwInput').value = Math.random().toString(36).slice(2, 10);
   });
 
   $('#saveAcc').addEventListener('click', async (e) => {
@@ -2516,7 +2519,6 @@ function openAccountForm(id) {
 function openResetPassword(id) {
   const a = state.accounts.find((x) => x.id === id || x.providerId === id);
   if (!a) return;
-  const pw = Math.random().toString(36).slice(2, 10);
   openModal({
     title: 'Đổi Tài khoản & Mật khẩu NCC', subtitle: `${esc(a.name)} (${esc(a.providerId)})`, size: 'sm',
     body: `
@@ -2526,9 +2528,9 @@ function openResetPassword(id) {
           <input class="input" id="resetUsername" value="${esc(a.username)}" />
         </div>
         <div class="field">
-          <label>Mật khẩu mới <span class="req">*</span></label>
-          <input class="input" id="newPw" value="${pw}" />
-          <div class="hint">Sao chép tài khoản & mật khẩu mới gửi cho NCC.</div>
+          <label>Mật khẩu đăng nhập <span class="req">*</span></label>
+          <input class="input" id="newPw" value="${esc(a.plainPassword || '')}" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" autocomplete="off" />
+          <div class="hint">Mật khẩu hiện trực tiếp để tránh nhầm lẫn. Sửa rồi bấm Lưu.</div>
         </div>
       </div>
       <div class="error-text" id="rpErr" hidden style="margin:8px 0 0"></div>`,
@@ -2766,36 +2768,19 @@ function downloadCsvFile(filename, headers, rows) {
 
 function exportCsv() {
   const list = filteredBookings();
-  const admin = isAdmin();
-  const headers = admin
-    ? [
-        'Mã BK', 'Ngày tạo', 'Nhà cung cấp', 'Khách hàng',
-        'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
-        'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
-        'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC'
-      ]
-    : [
-        'Mã BK', 'Ngày tạo', 'Nhà cung cấp',
-        'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
-        'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
-        'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Mã NCC'
-      ];
-  const rows = list.map((b) => admin
-    ? [
-        b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
-        fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
-        b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
-        b.plate, b.price, STATUS[b.status]?.label || b.status,
-        b.notes, b.adminNotes, accCode(b.providerId)
-      ]
-    : [
-        b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName),
-        fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
-        b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
-        b.plate, b.price, STATUS[b.status]?.label || b.status,
-        b.notes, accCode(b.providerId)
-      ]
-  );
+  const headers = [
+    'Mã BK', 'Ngày tạo', 'Nhà cung cấp', 'Khách hàng',
+    'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
+    'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
+    'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC'
+  ];
+  const rows = list.map((b) => [
+    b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
+    fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
+    b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
+    b.plate, b.price, STATUS[b.status]?.label || b.status,
+    b.notes, b.adminNotes, accCode(b.providerId)
+  ]);
   downloadCsvFile(`BOOKINGS-${addDays(0)}.csv`, headers, rows);
   toast(`Đã xuất ${list.length} Booking ra file CSV`, 'success');
 }
