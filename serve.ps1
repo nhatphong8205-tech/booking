@@ -92,9 +92,9 @@ function Get-DefaultAccounts() {
       accountStatus='ACTIVE'; active=$true; createdAt=$now; updatedAt=$now
     },
     [ordered]@{
-      id='USR-NCC-005'; providerId='NCC-005'; username='ncc_nak'; passwordHash='sha256$a5d9e2c14b08$7706a43e74d05145cecf31b697234d716405749a8ba3e61896b17bb9347c6964'
-      name='Nak'; providerName='Nak'; company='NAK Logistics'
-      contactName='Nak'; role='ncc'; phone='0243 999 888'; email=''
+      id='USR-NCC-005'; providerId='NCC-005'; username='ncc_nak'; passwordHash='sha256$s_nak5$92705158b2ddd03cb44f234ea563ac14d963fcde3b18765939a832261a112331'
+      name='NAK'; providerName='NAK'; company='NAK Logistics'
+      contactName='NAK'; role='ncc'; phone='0243 999 888'; email=''
       accountStatus='ACTIVE'; active=$true; createdAt=$now; updatedAt=$now
     }
   )
