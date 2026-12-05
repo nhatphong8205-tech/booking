@@ -2104,7 +2104,7 @@ function canCancelBooking(b) {
   return isOwnedByCurrentUser(b) && b.status === 'new';
 }
 
-async function saveBooking(b, idempotencyKey = '') {
+async function saveBooking(b, idempotencyKey = '', isNew = false) {
   const normB = normalizeBooking({
     ...b,
     providerName: accName(b.providerId, b.providerName),
@@ -2115,7 +2115,7 @@ async function saveBooking(b, idempotencyKey = '') {
   else state.bookings.unshift(normB);
   saveLocal();
   if (Sheet.isOn()) {
-    await Sheet.push({ action: 'upsertBooking', item: normB, idempotencyKey });
+    await Sheet.push({ action: isNew ? 'createBooking' : 'upsertBooking', isNew, item: normB, idempotencyKey });
   }
 }
 
@@ -3676,7 +3676,7 @@ function openBookingForm(id) {
           history: [],
         };
         addHistory(nb, '', initStatus, admin ? 'Admin tạo Booking mới' : 'Nhà cung cấp tạo Booking mới');
-        await saveBooking(nb, idempotencyKey);
+        await saveBooking(nb, idempotencyKey, true);
         state.lastSubmitHash = submitHash;
         state.lastSubmitTime = Date.now();
         store.del(LS.draft);

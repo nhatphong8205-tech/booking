@@ -522,6 +522,17 @@ function Invoke-ApiRequest($req) {
   switch ($action) {
     'getData' { return (Get-AuthorizedResponse $user) }
     'bootstrap' { return (Get-AuthorizedResponse $user) }
+    'createBooking' {
+      $item = $req.item
+      $list = New-Object System.Collections.ArrayList
+      for ($i = 0; $i -lt $script:DB.bookings.Count; $i++) {
+        [void]$list.Add($script:DB.bookings[$i])
+      }
+      $list.Insert(0, $item)
+      $script:DB.bookings = $list.ToArray()
+      Save-Database $script:DB
+      return (Get-AuthorizedResponse $user)
+    }
     'upsertBooking' {
       $item = $req.item
       $list = New-Object System.Collections.ArrayList
