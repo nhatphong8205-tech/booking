@@ -250,11 +250,11 @@ const state = {
 
 /* ---------------- Initial Accounts (Fallback when offline) ---------------- */
 const REAL_PROVIDER_DEFAULTS = {
-  'NCC-001': { id: 'USR-NCC-001', providerId: 'NCC-001', username: 'ncc_duclong', passwordHash: 'sha256$c1fc94361b06$9d2ee441e9778b2fafe71d585a011b724d8bf29a786654b2520e6a01ebf52400', name: 'Đức Long', providerName: 'Đức Long', company: 'Công Ty TNHH Vận Tải và Chuyển Phát Nhanh Đức Long', contactName: 'Đức Long', role: 'ncc', phone: '012345678', email: '' },
-  'NCC-002': { id: 'USR-NCC-002', providerId: 'NCC-002', username: 'ncc_tunhi', passwordHash: 'sha256$35b77dfe7fae$23678d82eaeb703756c03c495f33c51a087e3d0497ac1e7f3ae73c440a32b7c7', name: 'Tú Nhị', providerName: 'Tú Nhị', company: 'CÔNG TY TNHH TÚ NHỊ', contactName: 'Nguyễn Thanh Tú', role: 'ncc', phone: '0933 222 111', email: '' },
-  'NCC-003': { id: 'USR-NCC-003', providerId: 'NCC-003', username: 'ncc_ngocvan', passwordHash: 'sha256$c3f07742bfa2$41f866c51d8e9bc53cb6d088cdace877a58d7069f114d7e66c949ee77b1dea8d', name: 'Ngọc Văn', providerName: 'Ngọc Văn', company: 'CONG TY TNHH VAN TAI NGOC VAN', contactName: 'Ngọc Văn', role: 'ncc', phone: '0988 777 666', email: '' },
-  'NCC-004': { id: 'USR-NCC-004', providerId: 'NCC-004', username: 'ncc_abh', passwordHash: 'sha256$7b9a1e9068ea$8efa9a9542ee387c83ff6e3f84ea10ae7e0d4d27a680462c2fd8af3b11e77cd8', name: 'ABH', providerName: 'ABH', company: 'CÔNG TY CỔ PHẦN DỊCH VỤ THƯƠNG MAI TỔNG HỢP ABH', contactName: 'ABH', role: 'ncc', phone: '0909 555 444', email: '' },
-  'NCC-005': { id: 'USR-NCC-005', providerId: 'NCC-005', username: 'ncc_nak', passwordHash: 'sha256$s_nak5$92705158b2ddd03cb44f234ea563ac14d963fcde3b18765939a832261a112331', name: 'NAK', providerName: 'NAK', company: 'NAK Logistics', contactName: 'NAK', role: 'ncc', phone: '0243 999 888', email: '' },
+  'NCC-001': { id: 'USR-NCC-001', providerId: 'NCC-001', username: 'ncc_duclong', passwordHash: 'sha256$c1fc94361b06$9d2ee441e9778b2fafe71d585a011b724d8bf29a786654b2520e6a01ebf52400', plainPassword: '123456', name: 'Đức Long', providerName: 'Đức Long', company: 'Công Ty TNHH Vận Tải và Chuyển Phát Nhanh Đức Long', contactName: 'Đức Long', role: 'ncc', phone: '012345678', email: '' },
+  'NCC-002': { id: 'USR-NCC-002', providerId: 'NCC-002', username: 'ncc_tunhi', passwordHash: 'sha256$35b77dfe7fae$23678d82eaeb703756c03c495f33c51a087e3d0497ac1e7f3ae73c440a32b7c7', plainPassword: '123456', name: 'Tú Nhị', providerName: 'Tú Nhị', company: 'CÔNG TY TNHH TÚ NHỊ', contactName: 'Nguyễn Thanh Tú', role: 'ncc', phone: '0933 222 111', email: '' },
+  'NCC-003': { id: 'USR-NCC-003', providerId: 'NCC-003', username: 'ncc_ngocvan', passwordHash: 'sha256$c3f07742bfa2$41f866c51d8e9bc53cb6d088cdace877a58d7069f114d7e66c949ee77b1dea8d', plainPassword: '123456', name: 'Ngọc Văn', providerName: 'Ngọc Văn', company: 'CONG TY TNHH VAN TAI NGOC VAN', contactName: 'Ngọc Văn', role: 'ncc', phone: '0988 777 666', email: '' },
+  'NCC-004': { id: 'USR-NCC-004', providerId: 'NCC-004', username: 'ncc_abh', passwordHash: 'sha256$7b9a1e9068ea$8efa9a9542ee387c83ff6e3f84ea10ae7e0d4d27a680462c2fd8af3b11e77cd8', plainPassword: '123456', name: 'ABH', providerName: 'ABH', company: 'CÔNG TY CỔ PHẦN DỊCH VỤ THƯƠNG MAI TỔNG HỢP ABH', contactName: 'ABH', role: 'ncc', phone: '0909 555 444', email: '' },
+  'NCC-005': { id: 'USR-NCC-005', providerId: 'NCC-005', username: 'ncc_nak', passwordHash: 'sha256$s_nak5$92705158b2ddd03cb44f234ea563ac14d963fcde3b18765939a832261a112331', plainPassword: '123456', name: 'NAK', providerName: 'NAK', company: 'NAK Logistics', contactName: 'NAK', role: 'ncc', phone: '0243 999 888', email: '' },
 };
 const LEGACY_SAMPLE_NAMES = ['Vận tải Hoàng Long', 'Vận tải Minh Phát', 'Logistics Sao Việt', 'Vận tải Bắc Nam Express'];
 
@@ -669,10 +669,10 @@ async function saveBooking(b, idempotencyKey = '', isNew = false) {
   }
 }
 
-async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes } = {}) {
+async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, customer } = {}) {
   const b = state.bookings.find((x) => x.id === idOrCode || x.code === idOrCode);
   if (!b) return;
-  if (b.status === nextStatus && adminNotes === undefined) return;
+  if (b.status === nextStatus && adminNotes === undefined && customer === undefined) return;
 
   if (!isAdmin()) {
     if (!isOwnedByCurrentUser(b)) {
@@ -691,6 +691,9 @@ async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes } = {
   if (isAdmin() && adminNotes !== undefined) {
     updated.adminNotes = adminNotes;
   }
+  if (isAdmin() && customer !== undefined) {
+    updated.customer = customer;
+  }
   addHistory(updated, prevStatus, nextStatus, notes || adminNotes || 'Cập nhật trạng thái');
 
   const idx = state.bookings.findIndex((x) => x.id === b.id);
@@ -706,12 +709,18 @@ async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes } = {
         status: nextStatus,
         notes,
         adminNotes: isAdmin() ? updated.adminNotes : undefined,
+        customer: isAdmin() && customer !== undefined ? updated.customer : undefined,
       });
     } catch {
       return;
     }
   }
-  toast(`${b.code}: ${STATUS[nextStatus]?.label}`, 'success');
+  toast(
+    nextStatus === 'confirmed'
+      ? `${b.code}: Đã xác nhận${updated.customer ? ` & đẩy về sheet ${updated.customer}` : ''}`
+      : `${b.code}: ${STATUS[nextStatus]?.label}`,
+    'success'
+  );
   render();
 }
 
@@ -733,7 +742,10 @@ async function saveAccount(a, rawPassword) {
     return;
   }
   const copy = normalizeAccount({ ...a });
-  if (rawPassword) copy.passwordHash = hashPasswordLocal(rawPassword);
+  if (rawPassword) {
+    copy.passwordHash = hashPasswordLocal(rawPassword);
+    if (copy.role !== 'admin') copy.plainPassword = rawPassword;
+  }
   delete copy.password;
   const i = state.accounts.findIndex((x) => x.id === copy.id || x.providerId === copy.providerId);
   if (i >= 0) state.accounts[i] = copy;
@@ -1392,7 +1404,7 @@ function bookingRowHtml(b, admin) {
       <div class="ncc-name">${esc(accName(b.providerId, b.providerName))}</div>
       <div class="ncc-user">Mã: ${esc(accCode(b.providerId))}</div>
       ${renderPhoneHtml(providerPhone)}
-      ${b.customer ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(b.customer)}</div>` : ''}
+      ${admin && b.customer ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(b.customer)}</div>` : ''}
     </td>
     <td>
       <div class="dt">📅 ${fmtDate(b.pickupDate)} • ⏰ ${esc(b.pickupTime || '--:--')}</div>
@@ -1500,7 +1512,8 @@ function renderProvidersTable() {
               </div>
             </td>
             <td>
-              <div class="code" style="color:var(--text)">@${esc(a.username)}</div>
+              <div class="code" style="color:var(--text)">TK: <b>${esc(a.username)}</b></div>
+              <div class="code" style="color:var(--primary-600);margin-top:3px">MK: <b>${esc(a.plainPassword || 'Chưa lưu (bấm Sửa)')}</b></div>
               <div style="margin-top:5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                 <button class="btn btn-sm" style="padding:3px 8px;font-size:11.5px" data-acc-edit="${esc(a.id)}">${ic('edit', 12)} Sửa TK / MK</button>
                 <button class="btn btn-sm" style="padding:3px 8px;font-size:11.5px" data-acc-reset="${esc(a.id)}">${ic('key', 12)} Đổi MK nhanh</button>
@@ -1923,32 +1936,60 @@ function confirmDialog(message, { okText = 'Xác nhận', danger = true } = {}) 
   });
 }
 
-/* ---------------- Modal Xác nhận / Hủy nhanh có ghi chú Điều phối ---------------- */
+/* ---------------- Modal Xác nhận / Hủy nhanh có chọn Khách hàng & ghi chú Điều phối ---------------- */
 function openDispatchDecisionModal(id, targetStatus) {
   const b = state.bookings.find((x) => x.id === id);
   if (!b || !isAdmin()) return;
   const isCancel = targetStatus === 'cancelled';
+  const PRESET_CUSTOMERS = ['GHN concung', 'GHN', 'Giáp Ánh Dương'];
   openModal({
     title: isCancel ? `Hủy Booking ${esc(b.code)}` : `Xác nhận Booking ${esc(b.code)}`,
     subtitle: `${esc(accName(b.providerId, b.providerName))} • ${fmtDate(b.pickupDate)} ${esc(b.pickupTime)}`,
     size: 'sm',
     body: `
+      ${!isCancel ? `
+      <div class="field" style="margin-bottom:14px">
+        <label>Khách hàng (Đẩy về đúng sheet Google Sheets) <span class="req">*</span></label>
+        <input class="input" id="decisionCustomer" value="${esc(b.customer || '')}" placeholder="Chọn hoặc nhập tên khách hàng..." autocomplete="off" />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip dec-cust-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:12px;padding:4px 10px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
+        </div>
+        <div class="hint" style="margin-top:6px">Chuyến sẽ được đẩy sang đúng trang tính khách hàng tương ứng sau khi xác nhận.</div>
+      </div>` : ''}
       <div class="field">
         <label>${isCancel ? 'Lý do hủy / Ghi chú điều phối' : 'Ghi chú nội bộ dành cho điều phối'}</label>
         <textarea class="textarea" id="decisionNote" placeholder="${isCancel ? 'Nhập lý do hủy Booking (nếu có)...' : 'vd: Đã xác nhận slot kho, phân luồng cổng B2...'}">${esc(b.adminNotes || '')}</textarea>
-      </div>`,
+      </div>
+      <div class="error-text" id="decisionErr" hidden style="margin:8px 0 0"></div>`,
     foot: `
       <button class="btn" data-close>Đóng</button>
       <button class="btn ${isCancel ? 'btn-danger' : 'btn-primary'}" id="confirmDecisionBtn">
-        ${ic(isCancel ? 'ban' : 'checkSimple', 15)} ${isCancel ? 'Xác nhận Hủy Booking' : 'Duyệt & Xác nhận Booking'}
+        ${ic(isCancel ? 'ban' : 'checkSimple', 15)} ${isCancel ? 'Xác nhận Hủy Booking' : 'Xác nhận & Đẩy về Google Sheet'}
       </button>`,
   });
+
+  $$('#modal-root .dec-cust-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = $('#decisionCustomer');
+      if (inp) inp.value = btn.dataset.cust || '';
+    });
+  });
+
   $('#confirmDecisionBtn').addEventListener('click', async (e) => {
     const note = $('#decisionNote').value.trim();
+    const custVal = !isCancel ? ($('#decisionCustomer')?.value || '').trim() : undefined;
+    if (!isCancel && !custVal) {
+      const err = $('#decisionErr');
+      err.textContent = 'Vui lòng chọn hoặc nhập Khách hàng (vd: GHN concung, GHN, Giáp Ánh Dương).';
+      err.hidden = false;
+      $('#decisionCustomer')?.focus();
+      return;
+    }
     e.target.disabled = true;
     closeModal();
     await changeStatus(b.id, targetStatus, {
-      notes: note || (isCancel ? 'Đã hủy Booking' : 'Điều phối xác nhận Booking'),
+      customer: custVal,
+      notes: note || (isCancel ? 'Đã hủy Booking' : `Điều phối xác nhận Booking (${custVal})`),
       adminNotes: note,
     });
   });
@@ -2018,14 +2059,14 @@ function openBookingForm(id) {
         <button type="button" class="btn btn-sm" id="clearDraftBtn">Xóa nháp</button>
       </div>` : ''}
       <form id="bookingForm" class="grid" novalidate autocomplete="off">
-        <datalist id="dl-customers">${customerSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
+        ${admin ? `<datalist id="dl-customers">${customerSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}
         <datalist id="dl-routes">${routeSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-driverNames">${driverNameSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-driverPhones">${driverPhoneSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-plates">${plateSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
 
-        <div class="section-title">1. Thông tin Nhà cung cấp & Khách hàng</div>
-        <div class="grid g4">
+        <div class="section-title">${admin ? '1. Thông tin Nhà cung cấp & Khách hàng' : '1. Thông tin Nhà cung cấp'}</div>
+        <div class="grid ${admin ? 'g4' : 'g3'}">
           <div class="field">
             <label>Mã Booking (Tự động)</label>
             <input class="input" value="${esc(autoCode)}" disabled style="font-family:var(--mono);font-weight:700;color:var(--primary);background:#f8fafc" />
@@ -2038,18 +2079,18 @@ function openBookingForm(id) {
           <div class="field">
             <label>Tên Nhà cung cấp <span class="req">*</span></label>
             <select class="select" name="providerId" data-field="providerId" id="formProviderSelect" required>${nccOpts}</select>
+          </div>
+          <div class="field">
+            <label>Khách hàng</label>
+            <input class="input" name="f_${esc(userScope)}_customer" data-field="customer" list="dl-customers" autocomplete="off" value="${esc(b.customer)}" placeholder="Chọn hoặc nhập khách hàng..." />
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+              ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip cust-preset-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:11px;padding:2px 8px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
+            </div>
           </div>` : `
           <div class="field">
             <label>Tên Nhà cung cấp</label>
             <input class="input" value="${esc(state.user.name)} (${esc(state.user.providerId)})" disabled style="background:#f8fafc;font-weight:600" />
           </div>`}
-          <div class="field">
-            <label>Khách hàng <span class="req">*</span></label>
-            <input class="input" name="f_${esc(userScope)}_customer" data-field="customer" list="dl-customers" autocomplete="off" value="${esc(b.customer)}" placeholder="Chọn hoặc nhập khách hàng..." required />
-            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-              ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip cust-preset-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:11px;padding:2px 8px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
-            </div>
-          </div>
         </div>
 
         <div class="section-title">2. Thời gian & Tuyến đường Vận chuyển</div>
@@ -2222,7 +2263,9 @@ function openBookingForm(id) {
     };
 
     if (!data.providerId) return showFormError('Vui lòng chọn Nhà cung cấp.', 'providerId');
-    if (!data.customer) return showFormError('Vui lòng nhập Tên khách hàng.', 'customer');
+    if (admin && ['confirmed', 'in_transit', 'completed'].includes(getVal('status')) && !data.customer) {
+      return showFormError('Vui lòng chọn hoặc nhập Khách hàng khi xác nhận chuyến.', 'customer');
+    }
     if (!data.pickupDate) return showFormError('Vui lòng chọn Ngày vận chuyển.', 'pickupDate');
     if (!data.pickupTime) return showFormError('Vui lòng chọn Giờ vận chuyển.', 'pickupTime');
     if (!data.route) return showFormError('Vui lòng nhập Tuyến đường vận chuyển.', 'route');
@@ -2308,7 +2351,7 @@ function openBookingDetail(id) {
       <div class="detail-grid">
         ${item('Mã Booking', `<span class="code">${esc(b.code)}</span>`)}
         ${item('Nhà cung cấp', `${esc(accName(b.providerId, b.providerName))} (${esc(accCode(b.providerId))})`)}
-        ${item('Khách hàng', esc(b.customer))}
+        ${admin ? item('Khách hàng', esc(b.customer)) : ''}
         ${item('SĐT Nhà cung cấp', renderPhoneHtml(providerPhone))}
         ${item('Ngày & Giờ vận chuyển', `${fmtDate(b.pickupDate)} lúc ${esc(b.pickupTime)}`)}
         ${item('Tuyến đường', `🛣️ ${esc(b.route)}`)}
@@ -2398,12 +2441,12 @@ function openAccountForm(id) {
           <div class="hint">3–30 ký tự (chữ thường, số, dấu chấm hoặc gạch dưới).</div>
         </div>
         <div class="field">
-          <label>${ex ? 'Mật khẩu mới (Nhập để đổi mật khẩu)' : 'Mật khẩu khởi tạo *'}</label>
+          <label>${ex ? 'Mật khẩu đăng nhập (Hiện trực tiếp / Nhập để đổi)' : 'Mật khẩu khởi tạo *'}</label>
           <div style="display:flex;gap:6px">
-            <input class="input" name="password" id="accPwInput" value="${ex ? '' : Math.random().toString(36).slice(2, 10)}" placeholder="${ex ? 'Nhập mật khẩu mới nếu muốn đổi...' : 'Nhập mật khẩu tối thiểu 6 ký tự'}" ${ex ? '' : 'required'} />
+            <input class="input" name="password" id="accPwInput" value="${esc(ex ? (ex.plainPassword || '') : Math.random().toString(36).slice(2, 10))}" placeholder="${ex ? 'Chưa lưu mật khẩu hiển thị — nhập mật khẩu mới...' : 'Nhập mật khẩu tối thiểu 6 ký tự'}" ${ex ? '' : 'required'} />
             <button type="button" class="btn btn-sm" id="genRandomPwBtn" title="Tạo mật khẩu ngẫu nhiên">Tạo mã</button>
           </div>
-          <div class="hint">${ex ? 'Để trống nếu giữ nguyên mật khẩu cũ, hoặc nhập mật khẩu mới từ 6 ký tự.' : 'Sao chép mật khẩu này gửi cho Nhà cung cấp.'}</div>
+          <div class="hint">${ex ? 'Mật khẩu hiện tại của NCC hiển thị trực tiếp ở trên. Sửa và bấm Lưu để đổi mật khẩu.' : 'Sao chép mật khẩu này gửi cho Nhà cung cấp.'}</div>
         </div>
       </div>
       <div class="error-text" id="accError" hidden style="margin:0"></div>
@@ -2457,11 +2500,12 @@ function openAccountForm(id) {
       email,
       updatedAt: new Date().toISOString(),
     };
-    await saveAccount(acc, password || undefined);
+    const pwChanged = Boolean(password && (!ex || password !== (ex.plainPassword || '')));
+    await saveAccount(acc, pwChanged ? password : undefined);
     closeModal();
     toast(
       ex
-        ? `Đã cập nhật Nhà cung cấp ${acc.name} (@${username}${password ? ' • Đã đổi mật khẩu' : ''})`
+        ? `Đã cập nhật Nhà cung cấp ${acc.name} (@${username}${pwChanged ? ' • Đã đổi mật khẩu' : ''})`
         : `Đã tạo NCC ${acc.name} (@${username} • MK: ${password})`,
       'success'
     );
@@ -2722,19 +2766,36 @@ function downloadCsvFile(filename, headers, rows) {
 
 function exportCsv() {
   const list = filteredBookings();
-  const headers = [
-    'Mã BK', 'Ngày tạo', 'Nhà cung cấp', 'Khách hàng',
-    'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
-    'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
-    'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC'
-  ];
-  const rows = list.map((b) => [
-    b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
-    fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
-    b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
-    b.plate, b.price, STATUS[b.status]?.label || b.status,
-    b.notes, b.adminNotes, accCode(b.providerId)
-  ]);
+  const admin = isAdmin();
+  const headers = admin
+    ? [
+        'Mã BK', 'Ngày tạo', 'Nhà cung cấp', 'Khách hàng',
+        'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
+        'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
+        'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC'
+      ]
+    : [
+        'Mã BK', 'Ngày tạo', 'Nhà cung cấp',
+        'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
+        'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
+        'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Mã NCC'
+      ];
+  const rows = list.map((b) => admin
+    ? [
+        b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
+        fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
+        b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
+        b.plate, b.price, STATUS[b.status]?.label || b.status,
+        b.notes, b.adminNotes, accCode(b.providerId)
+      ]
+    : [
+        b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName),
+        fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
+        b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
+        b.plate, b.price, STATUS[b.status]?.label || b.status,
+        b.notes, accCode(b.providerId)
+      ]
+  );
   downloadCsvFile(`BOOKINGS-${addDays(0)}.csv`, headers, rows);
   toast(`Đã xuất ${list.length} Booking ra file CSV`, 'success');
 }
