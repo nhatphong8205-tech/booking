@@ -90,6 +90,12 @@ function Get-DefaultAccounts() {
       name='ABH'; providerName='ABH'; company='CÔNG TY CỔ PHẦN DỊCH VỤ THƯƠNG MAI TỔNG HỢP ABH'
       contactName='ABH'; role='ncc'; phone='0909 555 444'; email=''
       accountStatus='ACTIVE'; active=$true; createdAt=$now; updatedAt=$now
+    },
+    [ordered]@{
+      id='USR-NCC-005'; providerId='NCC-005'; username='ncc_nak'; passwordHash='sha256$a5d9e2c14b08$7706a43e74d05145cecf31b697234d716405749a8ba3e61896b17bb9347c6964'
+      name='Nak'; providerName='Nak'; company='NAK Logistics'
+      contactName='Nak'; role='ncc'; phone='0243 999 888'; email=''
+      accountStatus='ACTIVE'; active=$true; createdAt=$now; updatedAt=$now
     }
   )
 }

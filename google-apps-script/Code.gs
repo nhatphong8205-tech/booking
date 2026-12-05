@@ -550,6 +550,19 @@ function ensureDatabaseReady_() {
       company: 'CÔNG TY CỔ PHẦN DỊCH VỤ THƯƠNG MAI TỔNG HỢP ABH',
       accountStatus: 'Hoạt động',
       createdAt: now
+    },
+    'NCC-005': {
+      id: 'USR-NCC-005',
+      providerId: 'NCC-005',
+      username: 'ncc_nak',
+      passwordHash: 'sha256$a5d9e2c14b08$7706a43e74d05145cecf31b697234d716405749a8ba3e61896b17bb9347c6964',
+      role: 'NCC',
+      name: 'Nak',
+      phone: '0243 999 888',
+      email: '',
+      company: 'NAK Logistics',
+      accountStatus: 'Hoạt động',
+      createdAt: now
     }
   };
 
