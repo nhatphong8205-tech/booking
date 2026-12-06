@@ -112,6 +112,36 @@ const fmtDateTime = (iso) => {
   if (isNaN(d)) return iso;
   return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
+const normalizeTime24Local = (val) => {
+  const raw = String(val || '').trim();
+  if (!raw) return '';
+  const upper = raw.toUpperCase();
+  const isPm = /\b(PM|CH)\b/.test(upper);
+  const isAm = /\b(AM|SA)\b/.test(upper);
+  const clean = upper.replace(/[^0-9:]/g, '');
+  let h = 0;
+  let m = 0;
+  if (clean.includes(':')) {
+    const [hs, ms] = clean.split(':');
+    h = parseInt(hs, 10);
+    m = parseInt(ms || '0', 10);
+  } else if (/^\d{3,4}$/.test(clean)) {
+    const padded = clean.padStart(4, '0');
+    h = parseInt(padded.slice(0, 2), 10);
+    m = parseInt(padded.slice(2, 4), 10);
+  } else if (/^\d{1,2}$/.test(clean)) {
+    h = parseInt(clean, 10);
+    m = 0;
+  } else {
+    return raw;
+  }
+  if (isNaN(h) || isNaN(m)) return raw;
+  if (isPm && h >= 1 && h < 12) h += 12;
+  if (isAm && h === 12) h = 0;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return raw;
+  return `${pad(h)}:${pad(m)}`;
+};
+const TIMES_24H = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 === 0 ? '00' : '30'}`);
 const fmtPrice = (val) => {
   if (val === undefined || val === null || String(val).trim() === '') return '';
   const digits = String(val).replace(/[^\d]/g, '');
@@ -2066,6 +2096,7 @@ function openBookingForm(id) {
         <button type="button" class="btn btn-sm" id="clearDraftBtn">Xóa nháp</button>
       </div>` : ''}
       <form id="bookingForm" class="grid" novalidate autocomplete="off">
+        <datalist id="dl-times24">${TIMES_24H.map((t) => `<option value="${t}"></option>`).join('')}</datalist>
         <datalist id="dl-customers">${customerSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-routes">${routeSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
         <datalist id="dl-cargoTypes">${cargoSuggestions.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>
@@ -2110,8 +2141,8 @@ function openBookingForm(id) {
             <input class="input" type="date" name="pickupDate" data-field="pickupDate" value="${esc(b.pickupDate)}" required />
           </div>
           <div class="field">
-            <label>Giờ vận chuyển <span class="req">*</span></label>
-            <input class="input" type="time" name="pickupTime" data-field="pickupTime" value="${esc(b.pickupTime)}" required />
+            <label>Giờ vận chuyển (24h) <span class="req">*</span></label>
+            <input class="input" type="text" name="pickupTime" data-field="pickupTime" list="dl-times24" value="${esc(normalizeTime24Local(b.pickupTime) || '08:00')}" placeholder="HH:mm (vd: 08:00, 14:30)" maxlength="5" inputmode="numeric" autocomplete="off" style="font-family:var(--mono);font-weight:600" required />
           </div>
           <div class="field ${admin ? '' : 'span2'}">
             <label>Tuyến đường <span class="req">*</span></label>
@@ -2187,6 +2218,14 @@ function openBookingForm(id) {
     return el ? String(el.value || '') : '';
   };
 
+  const timeInp = formEl.querySelector('[data-field="pickupTime"]');
+  if (timeInp) {
+    timeInp.addEventListener('blur', () => {
+      const formatted = normalizeTime24Local(timeInp.value);
+      if (formatted) timeInp.value = formatted;
+    });
+  }
+
   $$('#bookingForm .cust-preset-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const custInp = formEl.querySelector('[data-field="customer"]');
@@ -2245,7 +2284,7 @@ function openBookingForm(id) {
       contactName: provObj?.contactName || provObj?.name || '',
       phone: provObj?.phone || '',
       pickupDate: getVal('pickupDate'),
-      pickupTime: getVal('pickupTime'),
+      pickupTime: normalizeTime24Local(getVal('pickupTime')),
       route: routeText,
       pickupLocation: pLoc,
       deliveryLocation: dLoc,
@@ -2277,7 +2316,10 @@ function openBookingForm(id) {
       return showFormError('Vui lòng chọn hoặc nhập Khách hàng khi xác nhận chuyến.', 'customer');
     }
     if (!data.pickupDate) return showFormError('Vui lòng chọn Ngày vận chuyển.', 'pickupDate');
-    if (!data.pickupTime) return showFormError('Vui lòng chọn Giờ vận chuyển.', 'pickupTime');
+    if (!data.pickupTime) return showFormError('Vui lòng nhập Giờ vận chuyển (24h).', 'pickupTime');
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.pickupTime)) {
+      return showFormError('Giờ vận chuyển phải theo định dạng 24h (00:00 – 23:59), ví dụ: 08:00 hoặc 14:30.', 'pickupTime');
+    }
     if (!data.route) return showFormError('Vui lòng nhập Tuyến đường vận chuyển.', 'route');
     if (!data.vehicleType) return showFormError('Vui lòng chọn Loại phương tiện.', 'vehicleType');
     if (!data.driverName) return showFormError('Vui lòng nhập Tên tài xế.', 'driverName');
