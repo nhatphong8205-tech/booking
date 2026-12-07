@@ -357,6 +357,7 @@ function normalizeBooking(b) {
     quantity: qty,
     weight: qty,
     price: b.price !== undefined ? String(b.price) : '',
+    driverSalary: b.driverSalary !== undefined ? String(b.driverSalary) : '',
     notes: nts,
     note: nts,
     adminNotes: b.adminNotes || '',
@@ -701,10 +702,10 @@ async function saveBooking(b, idempotencyKey = '', isNew = false) {
   }
 }
 
-async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, customer } = {}) {
+async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, customer, driverSalary } = {}) {
   const b = state.bookings.find((x) => x.id === idOrCode || x.code === idOrCode);
   if (!b) return;
-  if (b.status === nextStatus && adminNotes === undefined && customer === undefined) return;
+  if (b.status === nextStatus && adminNotes === undefined && customer === undefined && driverSalary === undefined) return;
 
   if (!isAdmin()) {
     if (!isOwnedByCurrentUser(b)) {
@@ -726,6 +727,9 @@ async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, cust
   if (isAdmin() && customer !== undefined) {
     updated.customer = customer;
   }
+  if (isAdmin() && driverSalary !== undefined) {
+    updated.driverSalary = driverSalary;
+  }
   addHistory(updated, prevStatus, nextStatus, notes || adminNotes || 'Cập nhật trạng thái');
 
   const idx = state.bookings.findIndex((x) => x.id === b.id);
@@ -742,6 +746,7 @@ async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, cust
         notes,
         adminNotes: isAdmin() ? updated.adminNotes : undefined,
         customer: isAdmin() && customer !== undefined ? updated.customer : undefined,
+        driverSalary: isAdmin() && driverSalary !== undefined ? updated.driverSalary : undefined,
       });
     } catch {
       return;
@@ -1447,6 +1452,7 @@ function bookingRowHtml(b, admin) {
       ${b.cargoType ? `<div style="font-size:12.5px;font-weight:600;margin-top:5px">📦 ${esc(b.cargoType)}</div>` : ''}
       ${b.quantity ? `<div style="font-size:12px;color:var(--muted)">⚖️ SL/KL: <b>${esc(b.quantity)}</b></div>` : ''}
       ${priceDisplay ? `<div><span class="price-tag">💰 ${esc(priceDisplay)}</span></div>` : ''}
+      ${admin && b.driverSalary ? `<div style="font-size:12px;font-weight:600;color:var(--green);margin-top:4px">💵 Lương LX: ${esc(fmtPrice(b.driverSalary))}</div>` : ''}
     </td>
     <td>
       ${b.driverName ? `<div class="driver">${esc(b.driverName)}</div>` : '<div class="muted">Chưa gán tài xế</div>'}
@@ -1986,6 +1992,10 @@ function openDispatchDecisionModal(id, targetStatus) {
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip dec-cust-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:12px;padding:4px 10px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
         </div>
+      </div>
+      <div class="field" style="margin-bottom:14px">
+        <label>Lương lái xe</label>
+        <input class="input" id="decisionDriverSalary" value="${esc(b.driverSalary || '')}" autocomplete="off" />
       </div>` : ''}
       <div class="field">
         <label>${isCancel ? 'Lý do hủy / Ghi chú điều phối' : 'Ghi chú nội bộ dành cho điều phối'}</label>
@@ -2009,6 +2019,7 @@ function openDispatchDecisionModal(id, targetStatus) {
   $('#confirmDecisionBtn').addEventListener('click', async (e) => {
     const note = $('#decisionNote').value.trim();
     const custVal = !isCancel ? ($('#decisionCustomer')?.value || '').trim() : undefined;
+    const salaryVal = !isCancel ? ($('#decisionDriverSalary')?.value || '').trim() : undefined;
     if (!isCancel && !custVal) {
       const err = $('#decisionErr');
       err.textContent = 'Vui lòng chọn hoặc nhập Khách hàng (vd: GHN concung, GHN, Giáp Ánh Dương).';
@@ -2020,6 +2031,7 @@ function openDispatchDecisionModal(id, targetStatus) {
     closeModal();
     await changeStatus(b.id, targetStatus, {
       customer: custVal,
+      driverSalary: salaryVal,
       notes: note || (isCancel ? 'Đã hủy Booking' : `Điều phối xác nhận Booking (${custVal})`),
       adminNotes: note,
     });
@@ -2072,6 +2084,7 @@ function openBookingForm(id) {
     cargoType: savedDraft?.cargoType || '',
     quantity: savedDraft?.quantity || '',
     price: savedDraft?.price || '',
+    driverSalary: admin ? (savedDraft?.driverSalary || '') : '',
     requirements: savedDraft?.requirements || [],
     notes: savedDraft?.notes || '',
     adminNotes: '',
@@ -2176,15 +2189,16 @@ function openBookingForm(id) {
           </div>
           <div class="field">
             <label>Giá cước / Chi phí</label>
-            <input class="input" name="f_${esc(userScope)}_price" data-field="price" autocomplete="off" value="${esc(b.price)}" placeholder="vd: 3500000 hoặc 7tr + 150k rớt điểm" />
+            <input class="input" name="f_${esc(userScope)}_price" data-field="price" autocomplete="off" value="${esc(b.price)}" />
           </div>
         </div>
 
         <div class="section-title">4. Phương tiện thực tế & Ghi chú</div>
-        <div class="grid g3">
+        <div class="grid ${admin ? 'g4' : 'g3'}">
           <div class="field"><label>Tên tài xế <span class="req">*</span></label><input class="input" name="f_${esc(userScope)}_driverName" data-field="driverName" list="dl-driverNames" autocomplete="off" value="${esc(b.driverName)}" placeholder="vd: Nguyễn Văn Hùng" required /></div>
           <div class="field"><label>SĐT tài xế <span class="req">*</span></label><input class="input" name="f_${esc(userScope)}_driverPhone" data-field="driverPhone" list="dl-driverPhones" autocomplete="off" value="${esc(b.driverPhone)}" placeholder="vd: 0987654321" inputmode="tel" required /></div>
           <div class="field"><label>Biển số xe <span class="req">*</span></label><input class="input" name="f_${esc(userScope)}_plate" data-field="plate" list="dl-plates" autocomplete="off" value="${esc(b.plate)}" placeholder="vd: 29H-456.78" style="text-transform:uppercase" required /></div>
+          ${admin ? `<div class="field"><label>Lương lái xe</label><input class="input" name="f_${esc(userScope)}_driverSalary" data-field="driverSalary" autocomplete="off" value="${esc(b.driverSalary)}" /></div>` : ''}
         </div>
 
         <div class="field">
@@ -2250,6 +2264,7 @@ function openBookingForm(id) {
         cargoType: getVal('cargoType'),
         quantity: getVal('quantity'),
         price: getVal('price'),
+        driverSalary: admin ? getVal('driverSalary') : '',
         requirements: fd.getAll('requirements'),
         notes: getVal('notes'),
         driverName: getVal('driverName'),
@@ -2293,6 +2308,7 @@ function openBookingForm(id) {
       cargoType: getVal('cargoType').trim(),
       quantity: getVal('quantity').trim(),
       price: getVal('price').trim(),
+      driverSalary: admin ? getVal('driverSalary').trim() : (existing?.driverSalary || ''),
       requirements: fd.getAll('requirements'),
       notes: getVal('notes').trim(),
       adminNotes: admin ? getVal('adminNotes').trim() : (existing?.adminNotes || ''),
@@ -2399,6 +2415,7 @@ function openBookingDetail(id) {
         <span class="status st-${esc(b.status)}">${esc(STATUS[b.status]?.label)}</span>
         <span class="tag" style="padding:4px 10px">Nguồn: ${b.source === 'internal' ? 'Ban Điều Phối tạo' : 'Nhà cung cấp tạo'}</span>
         ${b.price ? `<span class="price-tag" style="margin:0;padding:4px 10px">Chi phí: ${esc(fmtPrice(b.price))}</span>` : ''}
+        ${admin && b.driverSalary ? `<span class="price-tag" style="margin:0;padding:4px 10px;background:#ecfdf5;color:var(--green);border-color:#a7f3d0">Lương lái xe: ${esc(fmtPrice(b.driverSalary))}</span>` : ''}
       </div>
 
       <div class="detail-grid">
@@ -2413,6 +2430,7 @@ function openBookingDetail(id) {
         ${item('Số lượng / Khối lượng', esc(b.quantity))}
         ${item('Tên tài & SĐT', b.driverName ? `<div>${esc(b.driverName)}</div>${renderPhoneHtml(b.driverPhone)}` : '')}
         ${item('Biển số xe', b.plate ? `<span class="plate">${esc(b.plate)}</span>` : '')}
+        ${admin ? item('Lương lái xe', esc(fmtPrice(b.driverSalary))) : ''}
         ${item('Cập nhật lần cuối', fmtDateTime(b.updatedAt))}
       </div>
 
@@ -2811,18 +2829,21 @@ function downloadCsvFile(filename, headers, rows) {
 
 function exportCsv() {
   const list = filteredBookings();
+  const admin = isAdmin();
   const headers = [
     'Mã BK', 'Ngày tạo', 'Nhà cung cấp', 'Khách hàng',
     'Ngày chạy', 'Giờ', 'Tuyến đường', 'Trọng tải',
     'Hàng hóa', 'Số lượng', 'Tên tài', 'Số điện thoại',
-    'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC'
+    'Biển số xe', 'Cước phí', 'Trạng thái', 'Ghi chú', 'Ghi chú ĐP', 'Mã NCC',
+    ...(admin ? ['Lương lái xe'] : []),
   ];
   const rows = list.map((b) => [
     b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
     fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
     b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
     b.plate, b.price, STATUS[b.status]?.label || b.status,
-    b.notes, b.adminNotes, accCode(b.providerId)
+    b.notes, b.adminNotes, accCode(b.providerId),
+    ...(admin ? [b.driverSalary || ''] : []),
   ]);
   downloadCsvFile(`BOOKINGS-${addDays(0)}.csv`, headers, rows);
   toast(`Đã xuất ${list.length} Booking ra file CSV`, 'success');
