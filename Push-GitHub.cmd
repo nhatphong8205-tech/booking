@@ -7,7 +7,7 @@ echo   CAP NHAT & PUSH CODE LEN GITHUB -> VERCEL TU DONG DEPLOY
 echo   Repo: https://github.com/nhatphong8205-tech/booking.git
 echo ======================================================================
 "C:\Program Files\Git\cmd\git.exe" add .
-"C:\Program Files\Git\cmd\git.exe" commit -m "chore: remove Google Sheets text from page meta description"
+"C:\Program Files\Git\cmd\git.exe" commit -m "feat: remove Google Sheet label on confirm button and allow free-text price notes"
 "C:\Program Files\Git\cmd\git.exe" push -u origin main
 echo.
 echo [XONG] Doi khoang 15 giay de Vercel tu dong cap nhat website!

@@ -144,10 +144,12 @@ const normalizeTime24Local = (val) => {
 const TIMES_24H = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 === 0 ? '00' : '30'}`);
 const fmtPrice = (val) => {
   if (val === undefined || val === null || String(val).trim() === '') return '';
-  const digits = String(val).replace(/[^\d]/g, '');
-  if (!digits) return String(val);
+  const raw = String(val).trim();
+  if (!/^[\d.,\s]+$/.test(raw)) return raw;
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return raw;
   const num = parseInt(digits, 10);
-  if (isNaN(num)) return String(val);
+  if (isNaN(num)) return raw;
   return num.toLocaleString('vi-VN') + ' ₫';
 };
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -747,7 +749,7 @@ async function changeStatus(idOrCode, nextStatus, { notes = '', adminNotes, cust
   }
   toast(
     nextStatus === 'confirmed'
-      ? `${b.code}: Đã xác nhận${updated.customer ? ` & đẩy về sheet ${updated.customer}` : ''}`
+      ? `${b.code}: Đã xác nhận${updated.customer ? ` (${updated.customer})` : ''}`
       : `${b.code}: ${STATUS[nextStatus]?.label}`,
     'success'
   );
@@ -1979,12 +1981,11 @@ function openDispatchDecisionModal(id, targetStatus) {
     body: `
       ${!isCancel ? `
       <div class="field" style="margin-bottom:14px">
-        <label>Khách hàng (Đẩy về đúng sheet Google Sheets) <span class="req">*</span></label>
+        <label>Khách hàng <span class="req">*</span></label>
         <input class="input" id="decisionCustomer" value="${esc(b.customer || '')}" placeholder="Chọn hoặc nhập tên khách hàng..." autocomplete="off" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           ${PRESET_CUSTOMERS.map((c) => `<button type="button" class="chip dec-cust-btn" data-cust="${esc(c)}" style="cursor:pointer;margin:0;font-size:12px;padding:4px 10px;border:1px solid var(--border);background:#f8fafc">${esc(c)}</button>`).join('')}
         </div>
-        <div class="hint" style="margin-top:6px">Chuyến sẽ được đẩy sang đúng trang tính khách hàng tương ứng sau khi xác nhận.</div>
       </div>` : ''}
       <div class="field">
         <label>${isCancel ? 'Lý do hủy / Ghi chú điều phối' : 'Ghi chú nội bộ dành cho điều phối'}</label>
@@ -1994,7 +1995,7 @@ function openDispatchDecisionModal(id, targetStatus) {
     foot: `
       <button class="btn" data-close>Đóng</button>
       <button class="btn ${isCancel ? 'btn-danger' : 'btn-primary'}" id="confirmDecisionBtn">
-        ${ic(isCancel ? 'ban' : 'checkSimple', 15)} ${isCancel ? 'Xác nhận Hủy Booking' : 'Xác nhận & Đẩy về Google Sheet'}
+        ${ic(isCancel ? 'ban' : 'checkSimple', 15)} ${isCancel ? 'Xác nhận Hủy Booking' : 'Xác nhận Booking'}
       </button>`,
   });
 
@@ -2174,8 +2175,8 @@ function openBookingForm(id) {
             <input class="input" name="f_${esc(userScope)}_quantity" data-field="quantity" list="dl-quantities" autocomplete="off" value="${esc(b.quantity)}" placeholder="Không bắt buộc (vd: 4.5 tấn)" />
           </div>
           <div class="field">
-            <label>Giá cước / Chi phí (VNĐ)</label>
-            <input class="input" name="f_${esc(userScope)}_price" data-field="price" autocomplete="off" value="${esc(b.price)}" placeholder="vd: 3500000" inputmode="numeric" />
+            <label>Giá cước / Chi phí</label>
+            <input class="input" name="f_${esc(userScope)}_price" data-field="price" autocomplete="off" value="${esc(b.price)}" placeholder="vd: 3500000 hoặc 7tr + 150k rớt điểm" />
           </div>
         </div>
 
@@ -2291,7 +2292,7 @@ function openBookingForm(id) {
       vehicleType: getVal('vehicleType'),
       cargoType: getVal('cargoType').trim(),
       quantity: getVal('quantity').trim(),
-      price: getVal('price').trim().replace(/[^\d]/g, ''),
+      price: getVal('price').trim(),
       requirements: fd.getAll('requirements'),
       notes: getVal('notes').trim(),
       adminNotes: admin ? getVal('adminNotes').trim() : (existing?.adminNotes || ''),
