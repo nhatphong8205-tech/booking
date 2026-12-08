@@ -187,6 +187,42 @@ async function copyPhoneToClipboard(phoneText) {
   }
 }
 
+function buildDispatchMessage(b) {
+  const route = String(b.route || '').trim();
+  const plate = String(b.plate || '').trim();
+  const driver = String(b.driverName || '').trim();
+  const phone = String(b.driverPhone || '').trim();
+  return [
+    `E gửi tt xe ${route} ạ`,
+    `Bks: ${plate}`,
+    `Lx: ${driver}`,
+    `Sđt: ${phone}`,
+  ].join('\n');
+}
+
+async function copyDispatchToClipboard(idOrCode) {
+  const b = state.bookings.find((x) => x.id === idOrCode || x.code === idOrCode);
+  if (!b) return;
+  const text = buildDispatchMessage(b);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    toast(`Đã copy thông tin xe ${b.plate || b.code} — dán (Ctrl+V) vào Zalo ngay!`, 'success');
+  } catch {
+    toast('Không thể tự động copy, vui lòng thử lại.', 'warn');
+  }
+}
+
 function renderPhoneHtml(phoneStr) {
   const clean = String(phoneStr || '').trim();
   if (!clean) return '';
@@ -1470,6 +1506,7 @@ function bookingRowHtml(b, admin) {
         ${admin && b.status === 'new' ? `
           <button class="icon-btn success" title="Xác nhận Booking" data-approve="${esc(b.id)}">${ic('checkSimple', 15)}</button>
         ` : ''}
+        <button class="icon-btn" title="Copy thông tin xe gửi Zalo" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)}</button>
         <button class="icon-btn" title="Xem chi tiết & Lịch sử" data-view="${esc(b.id)}">${ic('eye', 15)}</button>
         ${canEdit ? `<button class="icon-btn" title="Chỉnh sửa Booking" data-edit="${esc(b.id)}">${ic('edit', 15)}</button>` : ''}
         ${canCancel ? `<button class="icon-btn danger" title="Hủy Booking" data-cancel="${esc(b.id)}">${ic('ban', 15)}</button>` : ''}
@@ -2449,6 +2486,7 @@ function openBookingDetail(id) {
           </li>`).join('') || '<li>Chưa có lịch sử ghi nhận</li>'}
       </ul>`,
     foot: `
+      <button class="btn" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)} Copy TT xe (Zalo)</button>
       ${admin && b.status === 'new' ? `
         <button class="btn btn-primary" data-approve="${esc(b.id)}">${ic('checkSimple', 15)} Xác nhận Booking</button>
       ` : ''}
@@ -2874,6 +2912,14 @@ document.addEventListener('click', async (e) => {
     e.preventDefault();
     e.stopPropagation();
     await copyPhoneToClipboard(copyTrigger.dataset.copyPhone);
+    return;
+  }
+
+  const dispatchCopyTrigger = e.target.closest('[data-copy-dispatch]');
+  if (dispatchCopyTrigger) {
+    e.preventDefault();
+    e.stopPropagation();
+    await copyDispatchToClipboard(dispatchCopyTrigger.dataset.copyDispatch);
     return;
   }
 
