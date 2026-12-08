@@ -165,22 +165,27 @@ function parseTons(weightStr) {
   return val;
 }
 
+async function copyTextSafe(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
+
 async function copyPhoneToClipboard(phoneText) {
+  if (!isAdmin()) return;
   const clean = String(phoneText || '').trim();
   if (!clean) return;
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(clean);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = clean;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
+    await copyTextSafe(clean);
     toast(`Đã sao chép số điện thoại: ${clean}`, 'success');
   } catch {
     toast(`Số điện thoại: ${clean}`, 'info');
@@ -200,32 +205,54 @@ function buildDispatchMessage(b) {
   ].join('\n');
 }
 
+function buildBulkVehicleLine(b) {
+  const parts = [
+    String(b.plate || '').trim(),
+    String(b.driverName || '').trim(),
+    String(b.driverPhone || '').trim(),
+  ].filter(Boolean);
+  return parts.join(' - ');
+}
+
 async function copyDispatchToClipboard(idOrCode) {
+  if (!isAdmin()) return;
   const b = state.bookings.find((x) => x.id === idOrCode || x.code === idOrCode);
   if (!b) return;
   const text = buildDispatchMessage(b);
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    toast(`Đã copy thông tin xe ${b.plate || b.code} — dán (Ctrl+V) vào Zalo ngay!`, 'success');
+    await copyTextSafe(text);
+    toast(`Đã copy thông tin xe ${b.plate || b.code} — dán (Ctrl+V) vào Zalo / Telegram ngay!`, 'success');
   } catch {
     toast('Không thể tự động copy, vui lòng thử lại.', 'warn');
+  }
+}
+
+async function bulkCopyVehicles() {
+  if (!isAdmin()) return;
+  const filtered = filteredBookings();
+  const selSet = new Set(state.selectedIds || []);
+  const chosen = selSet.size > 0
+    ? filtered.filter((b) => selSet.has(b.id) || selSet.has(b.code))
+    : filtered;
+  const lines = chosen.map(buildBulkVehicleLine).filter(Boolean);
+  if (!lines.length) {
+    toast('Không có chuyến nào để copy thông tin xe.', 'warn');
+    return;
+  }
+  try {
+    await copyTextSafe(lines.join('\n'));
+    toast(`Đã copy danh sách ${lines.length} xe — dán (Ctrl+V) vào Telegram / Zalo ngay!`, 'success');
+  } catch {
+    toast('Không thể tự động copy danh sách xe, vui lòng thử lại.', 'warn');
   }
 }
 
 function renderPhoneHtml(phoneStr) {
   const clean = String(phoneStr || '').trim();
   if (!clean) return '';
+  if (!isAdmin()) {
+    return `<div class="phone-copy-wrap"><span class="phone">📞 ${esc(clean)}</span></div>`;
+  }
   return `<div class="phone-copy-wrap">
     <span class="phone" data-copy-phone="${esc(clean)}" style="cursor:pointer" title="Bấm để sao chép SĐT">📞 ${esc(clean)}</span>
     <button type="button" class="copy-phone-btn" data-copy-phone="${esc(clean)}" title="Sao chép số điện thoại">${ic('copy', 12)}</button>
@@ -309,6 +336,7 @@ const state = {
   sidebarOpen: false,
   filters: { q: '', ncc: '', status: '', route: '', date: '' },
   pagination: { page: 1, pageSize: 10 },
+  selectedIds: [],
   reportFilters: { year: curYear, month: '', ncc: '' },
   accQuery: '',
   syncing: false,
@@ -714,7 +742,7 @@ function nccAllowedStatuses(b) {
 function canEditBooking(b) {
   if (!b || !state.user) return false;
   if (isAdmin()) return true;
-  return isOwnedByCurrentUser(b) && b.status === 'new';
+  return isOwnedByCurrentUser(b);
 }
 
 function canCancelBooking(b) {
@@ -1353,6 +1381,7 @@ function renderBookingsPage() {
           <p id="listInfo"></p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          ${admin ? `<button class="btn btn-sm" id="bulkCopyBtn" data-action="bulk-copy" title="Copy hàng loạt (Biển số - Tên tài - SĐT) gửi Telegram / Zalo">${ic('copy', 14)} Copy danh sách xe</button>` : ''}
           <button class="btn btn-sm" data-action="sync">${ic('refresh', 14)} Làm mới</button>
           <button class="btn btn-sm" data-action="export">${ic('download', 14)} Xuất CSV</button>
           <button class="btn btn-sm btn-primary" data-action="new-booking">${ic('plus', 14)} Tạo Booking</button>
@@ -1405,10 +1434,20 @@ function renderBookingsDynamic() {
     return;
   }
 
+  const validIds = new Set(list.map((b) => b.id));
+  state.selectedIds = (state.selectedIds || []).filter((id) => validIds.has(id));
+  const selSet = new Set(state.selectedIds);
+  const bulkBtn = $('#bulkCopyBtn');
+  if (bulkBtn) {
+    bulkBtn.innerHTML = `${ic('copy', 14)} ${selSet.size > 0 ? `Copy danh sách xe (${selSet.size})` : 'Copy danh sách xe'}`;
+  }
+  const allPageSelected = pageItems.length > 0 && pageItems.every((b) => selSet.has(b.id));
+
   $('#tableWrap').innerHTML = `
     <table>
       <thead>
         <tr>
+          ${admin ? `<th style="width:36px;text-align:center"><input type="checkbox" id="selectAllPage" ${allPageSelected ? 'checked' : ''} title="Chọn tất cả trang này" style="cursor:pointer;width:15px;height:15px" /></th>` : ''}
           <th>Mã Booking & Ngày tạo</th>
           <th>Nhà cung cấp & SĐT</th>
           <th>Lịch & Tuyến đường</th>
@@ -1418,7 +1457,7 @@ function renderBookingsDynamic() {
           <th style="text-align:right">Thao tác</th>
         </tr>
       </thead>
-      <tbody>${pageItems.map((b) => bookingRowHtml(b, admin)).join('')}</tbody>
+      <tbody>${pageItems.map((b) => bookingRowHtml(b, admin, selSet.has(b.id))).join('')}</tbody>
     </table>`;
 
   const pages = [];
@@ -1448,7 +1487,7 @@ function renderBookingsDynamic() {
     </div>`;
 }
 
-function bookingRowHtml(b, admin) {
+function bookingRowHtml(b, admin, isSelected = false) {
   const canEdit = canEditBooking(b);
   const canCancel = canCancelBooking(b);
 
@@ -1466,6 +1505,7 @@ function bookingRowHtml(b, admin) {
   const providerPhone = accPhone(b.providerId, b.phone);
 
   return `<tr>
+    ${admin ? `<td style="text-align:center"><input type="checkbox" data-select-bk="${esc(b.id)}" ${isSelected ? 'checked' : ''} style="cursor:pointer;width:15px;height:15px" /></td>` : ''}
     <td>
       <div class="code" style="cursor:pointer" data-view="${esc(b.id)}">${esc(b.code)}</div>
       <div style="font-size:11.5px;color:var(--muted);margin-top:2px">Tạo: ${fmtDateTime(b.createdAt)}</div>
@@ -1506,7 +1546,7 @@ function bookingRowHtml(b, admin) {
         ${admin && b.status === 'new' ? `
           <button class="icon-btn success" title="Xác nhận Booking" data-approve="${esc(b.id)}">${ic('checkSimple', 15)}</button>
         ` : ''}
-        <button class="icon-btn" title="Copy thông tin xe gửi Zalo" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)}</button>
+        ${admin ? `<button class="icon-btn" title="Copy thông tin xe gửi Zalo / Telegram" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)}</button>` : ''}
         <button class="icon-btn" title="Xem chi tiết & Lịch sử" data-view="${esc(b.id)}">${ic('eye', 15)}</button>
         ${canEdit ? `<button class="icon-btn" title="Chỉnh sửa Booking" data-edit="${esc(b.id)}">${ic('edit', 15)}</button>` : ''}
         ${canCancel ? `<button class="icon-btn danger" title="Hủy Booking" data-cancel="${esc(b.id)}">${ic('ban', 15)}</button>` : ''}
@@ -2486,7 +2526,7 @@ function openBookingDetail(id) {
           </li>`).join('') || '<li>Chưa có lịch sử ghi nhận</li>'}
       </ul>`,
     foot: `
-      <button class="btn" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)} Copy TT xe (Zalo)</button>
+      ${admin ? `<button class="btn" data-copy-dispatch="${esc(b.id)}">${ic('copy', 15)} Copy TT xe (Zalo)</button>` : ''}
       ${admin && b.status === 'new' ? `
         <button class="btn btn-primary" data-approve="${esc(b.id)}">${ic('checkSimple', 15)} Xác nhận Booking</button>
       ` : ''}
@@ -3074,6 +3114,9 @@ document.addEventListener('click', async (e) => {
         toast('Đã làm mới dữ liệu', 'info');
       }
       break;
+    case 'bulk-copy':
+      await bulkCopyVehicles();
+      break;
     case 'export':
       exportCsv();
       break;
@@ -3088,6 +3131,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'reset-filters':
       state.filters = { q: '', ncc: '', status: '', route: '', date: '' };
+      state.selectedIds = [];
       state.pagination.page = 1;
       render();
       break;
@@ -3106,6 +3150,29 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'selectAllPage' && isAdmin()) {
+    const pageSize = state.pagination.pageSize || 10;
+    const startIdx = ((state.pagination.page || 1) - 1) * pageSize;
+    const pageItems = filteredBookings().slice(startIdx, startIdx + pageSize);
+    const selSet = new Set(state.selectedIds || []);
+    if (e.target.checked) {
+      pageItems.forEach((b) => selSet.add(b.id));
+    } else {
+      pageItems.forEach((b) => selSet.delete(b.id));
+    }
+    state.selectedIds = [...selSet];
+    renderBookingsDynamic();
+    return;
+  }
+  if (e.target.dataset.selectBk && isAdmin()) {
+    const bkId = e.target.dataset.selectBk;
+    const selSet = new Set(state.selectedIds || []);
+    if (e.target.checked) selSet.add(bkId);
+    else selSet.delete(bkId);
+    state.selectedIds = [...selSet];
+    renderBookingsDynamic();
+    return;
+  }
   const map = { fNcc: 'ncc', fStatus: 'status', fDate: 'date' };
   if (map[e.target.id]) {
     state.filters[map[e.target.id]] = e.target.value;
