@@ -9,7 +9,7 @@
  */
 
 var CONFIG = {
-  SPREADSHEET_ID: '1V5uE_Ju8V2DhsyZmJ7klJDZZBorMBMvu8eVXU9HOSFo',
+  SPREADSHEET_ID: '1nHriq_4rGMrUnxf56hl4wftHrd9VHb1Gd1Yg8eIEcdI',
   TIMEZONE: 'Asia/Ho_Chi_Minh',
   TOKEN_TTL_MS: 7 * 24 * 3600 * 1000 // 7 ngày
 };
