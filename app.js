@@ -153,6 +153,16 @@ const fmtPrice = (val) => {
   return num.toLocaleString('vi-VN') + ' ₫';
 };
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+const isGiapAnhDuongName = (s) => {
+  const n = norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  return Boolean(n && (n.includes('giap anh duong') || n === 'gad'));
+};
+const displayCustomerForRole = (customer) => {
+  const c = String(customer || '').trim();
+  if (!c) return '';
+  if (!isAdmin() && isGiapAnhDuongName(c)) return '';
+  return c;
+};
 const initials = (name) => (String(name || '?').trim().split(/\s+/).pop() || '?')[0].toUpperCase();
 
 function parseTons(weightStr) {
@@ -1517,7 +1527,7 @@ function bookingRowHtml(b, admin, isSelected = false) {
       <div class="ncc-name">${esc(accName(b.providerId, b.providerName))}</div>
       <div class="ncc-user">Mã: ${esc(accCode(b.providerId))}</div>
       ${renderPhoneHtml(providerPhone)}
-      ${b.customer ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(b.customer)}</div>` : ''}
+      ${displayCustomerForRole(b.customer) ? `<div style="font-size:12.5px;font-weight:700;color:var(--primary-600);margin-top:4px">🏢 KH: ${esc(displayCustomerForRole(b.customer))}</div>` : ''}
     </td>
     <td>
       <div class="dt">📅 ${fmtDate(b.pickupDate)} • ⏰ ${esc(b.pickupTime || '--:--')}</div>
@@ -2146,12 +2156,12 @@ function openBookingForm(id) {
   const driverPhoneSuggestions = uniqVals((x) => x.driverPhone);
   const plateSuggestions = uniqVals((x) => x.plate);
   const PRESET_CUSTOMERS = ['GHN concung', 'GHN', 'Giáp Ánh Dương'];
-  const ownCustomerSuggestions = uniqVals((x) => x.customer);
+  const ownCustomerSuggestions = uniqVals((x) => displayCustomerForRole(x.customer));
   const customerSuggestions = admin
     ? [...new Set([...PRESET_CUSTOMERS, ...ownCustomerSuggestions])]
     : ownCustomerSuggestions;
 
-  const b = existing ? { ...existing } : {
+  const b = existing ? { ...existing, customer: displayCustomerForRole(existing.customer) } : {
     providerId: savedDraft?.providerId || defaultProvider?.providerId || state.user.providerId,
     customer: savedDraft?.customer || '',
     pickupDate: savedDraft?.pickupDate || addDays(0),
@@ -2498,7 +2508,7 @@ function openBookingDetail(id) {
       <div class="detail-grid">
         ${item('Mã Booking', `<span class="code">${esc(b.code)}</span>`)}
         ${item('Nhà cung cấp', `${esc(accName(b.providerId, b.providerName))} (${esc(accCode(b.providerId))})`)}
-        ${item('Khách hàng', esc(b.customer))}
+        ${displayCustomerForRole(b.customer) || admin ? item('Khách hàng', esc(displayCustomerForRole(b.customer))) : ''}
         ${item('SĐT Nhà cung cấp', renderPhoneHtml(providerPhone))}
         ${item('Ngày & Giờ vận chuyển', `${fmtDate(b.pickupDate)} lúc ${esc(b.pickupTime)}`)}
         ${item('Tuyến đường', `🛣️ ${esc(b.route)}`)}
@@ -2769,7 +2779,7 @@ async function openSheetModal() {
   const isApiBackend = cfg.isVercelSheetsApi || cfg.isBuiltinServer;
   openModal({
     title: `${ic('sheet', 18)} Kết nối Google Sheets API v4 & Cơ sở dữ liệu`,
-    subtitle: `Spreadsheet ID: ${TARGET_SPREADSHEET_ID} (BOOKINGS, GHN concung, GHN, Giáp Ánh Dương, USERS, BOOKING_HISTORY, AUDIT_LOGS)`,
+    subtitle: `Spreadsheet ID: ${TARGET_SPREADSHEET_ID} (BOOKINGS, Giáp Ánh Dương, USERS, BOOKING_HISTORY, AUDIT_LOGS)`,
     size: 'lg',
     body: `
       <div class="alert ok" style="margin-bottom:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -2916,7 +2926,7 @@ function exportCsv() {
     ...(admin ? ['Lương lái xe'] : []),
   ];
   const rows = list.map((b) => [
-    b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), b.customer,
+    b.code, fmtDateTime(b.createdAt), accName(b.providerId, b.providerName), displayCustomerForRole(b.customer),
     fmtDate(b.pickupDate), b.pickupTime, b.route, b.vehicleType,
     b.cargoType, b.quantity, b.driverName, b.driverPhone || accPhone(b.providerId, b.phone),
     b.plate, b.price, STATUS[b.status]?.label || b.status,

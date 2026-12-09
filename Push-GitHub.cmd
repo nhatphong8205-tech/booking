@@ -7,7 +7,7 @@ echo   CAP NHAT & PUSH CODE LEN GITHUB -> VERCEL TU DONG DEPLOY
 echo   Repo: https://github.com/nhatphong8205-tech/booking.git
 echo ======================================================================
 "C:\Program Files\Git\cmd\git.exe" add .
-"C:\Program Files\Git\cmd\git.exe" commit -m "feat: add Admin bulk vehicle copy, allow NCC to edit bookings, hide copy from NCC"
+"C:\Program Files\Git\cmd\git.exe" commit -m "feat: remove GHN concung and GHN sheets, hide Giap Anh Duong customer from providers"
 "C:\Program Files\Git\cmd\git.exe" push -u origin main
 echo.
 echo [XONG] Doi khoang 15 giay de Vercel tu dong cap nhat website!
