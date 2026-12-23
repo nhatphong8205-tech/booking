@@ -2169,7 +2169,7 @@ function openBookingForm(id) {
     pickupDate: savedDraft?.pickupDate || addDays(0),
     pickupTime: savedDraft?.pickupTime || '08:00',
     route: savedDraft?.route || '',
-    vehicleType: VEHICLES.includes(savedDraft?.vehicleType) ? savedDraft.vehicleType : 'Xe tải 1T9',
+    vehicleType: 'Xe tải 1T9',
     cargoType: savedDraft?.cargoType || '',
     quantity: savedDraft?.quantity || '',
     price: savedDraft?.price || '',
