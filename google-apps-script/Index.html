@@ -1483,7 +1483,7 @@ const STATUS = {
   cancelled:  { label: 'Đã hủy',          color: 'red',    step: 5 },
 };
 
-/* ---------------- Danh mục Loại phương tiện (Thêm 1T25, 1T9; bỏ xe lạnh, cont, mooc) ---------------- */
+/* ---------------- Danh mục Loại phương tiện (Thêm 1T25, 1T9, 12T; bỏ xe lạnh, cont, mooc) ---------------- */
 const VEHICLES = [
   'Xe tải 1T25',
   'Xe tải 1.5T',
@@ -1492,6 +1492,7 @@ const VEHICLES = [
   'Xe tải 3.5T',
   'Xe tải 5T',
   'Xe tải 8T',
+  'Xe tải 12T',
   'Xe tải 15T',
 ];
 
@@ -1726,6 +1727,7 @@ function normalizeVehicleType(v) {
   const s = String(v || '').trim();
   if (VEHICLES.includes(s)) return s;
   if (/container|15t|mooc/i.test(s)) return 'Xe tải 15T';
+  if (/12t/i.test(s)) return 'Xe tải 12T';
   if (/3\.5t/i.test(s)) return 'Xe tải 3.5T';
   if (/5t/i.test(s)) return 'Xe tải 5T';
   if (/8t/i.test(s)) return 'Xe tải 8T';
@@ -1733,7 +1735,7 @@ function normalizeVehicleType(v) {
   if (/1\.9t|1t9/i.test(s)) return 'Xe tải 1T9';
   if (/1\.25t|1t25/i.test(s)) return 'Xe tải 1T25';
   if (/1\.5t/i.test(s)) return 'Xe tải 1.5T';
-  return 'Xe tải 5T';
+  return 'Xe tải 1T9';
 }
 
 function normalizeBooking(b) {
@@ -3489,7 +3491,7 @@ function openBookingForm(id) {
     pickupDate: savedDraft?.pickupDate || addDays(0),
     pickupTime: savedDraft?.pickupTime || '08:00',
     route: savedDraft?.route || '',
-    vehicleType: VEHICLES.includes(savedDraft?.vehicleType) ? savedDraft.vehicleType : VEHICLES[3],
+    vehicleType: VEHICLES.includes(savedDraft?.vehicleType) ? savedDraft.vehicleType : 'Xe tải 1T9',
     cargoType: savedDraft?.cargoType || '',
     quantity: savedDraft?.quantity || '',
     price: savedDraft?.price || '',
